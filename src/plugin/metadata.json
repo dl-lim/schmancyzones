@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "schmancyzones contributors"
+            }
+        ],
+        "Category": "Window Management",
+        "Description": "Drag windows into custom zones: hold Shift to show zones, drop between zones to span them",
+        "EnabledByDefault": true,
+        "Id": "schmancyzones",
+        "License": "GPL",
+        "Name": "SchmancyZones",
+        "Version": "0.1.0"
+    }
+}

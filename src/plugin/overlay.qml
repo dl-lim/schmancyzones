@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2026 schmancyzones contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+import QtQuick
+import QtQuick.Window
+
+Window {
+    id: root
+
+    // Set from C++. Zone geometry is relative to this window.
+    property var zones: []           // [{x, y, width, height, index}]
+    property var highlightedIndices: []
+    property var target: null        // {x, y, width, height} of the drop target, or null
+    property string label: ""
+    property color zoneColor: "#AACDFF"
+    property color borderColor: "#FFFFFF"
+    property color highlightColor: "#008CFF"
+    property color numberColor: "#000000"
+    property real highlightOpacity: 0.5
+    property bool showNumbers: true
+
+    flags: Qt.BypassWindowManagerHint | Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
+    color: "transparent"
+
+    Repeater {
+        model: root.zones
+        delegate: Rectangle {
+            required property var modelData
+            readonly property bool highlighted: root.highlightedIndices.indexOf(modelData.index) !== -1
+            x: modelData.x
+            y: modelData.y
+            width: modelData.width
+            height: modelData.height
+            radius: 6
+            color: highlighted
+                ? Qt.rgba(root.highlightColor.r, root.highlightColor.g, root.highlightColor.b, root.highlightOpacity)
+                : Qt.rgba(root.zoneColor.r, root.zoneColor.g, root.zoneColor.b, root.highlightOpacity * 0.6)
+            border.color: root.borderColor
+            border.width: 2
+
+            Text {
+                anchors.centerIn: parent
+                visible: root.showNumbers
+                text: modelData.index + 1
+                color: root.numberColor
+                font.pixelSize: Math.max(12, Math.min(parent.width, parent.height) / 6)
+                font.bold: true
+            }
+        }
+    }
+
+    // Outline of the exact area the window will fill, e.g. when spanning zones.
+    Rectangle {
+        visible: root.target !== null
+        x: root.target ? root.target.x : 0
+        y: root.target ? root.target.y : 0
+        width: root.target ? root.target.width : 0
+        height: root.target ? root.target.height : 0
+        radius: 6
+        color: "transparent"
+        border.color: root.highlightColor
+        border.width: 4
+    }
+
+    Rectangle {
+        visible: root.label.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height * 0.08
+        width: labelText.implicitWidth + 32
+        height: labelText.implicitHeight + 20
+        radius: 8
+        color: "#262626"
+
+        Text {
+            id: labelText
+            anchors.centerIn: parent
+            text: root.label
+            color: "#FFFFFF"
+            font.pixelSize: 32
+        }
+    }
+}

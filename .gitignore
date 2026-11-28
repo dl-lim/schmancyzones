@@ -1,0 +1,11 @@
+/build/
+/build-*/
+/dist/
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/*.pkg.tar.*
+/packaging/arch/*.tar.gz
+__pycache__/
+*.pyc
+/tests/integration/generated/
+/tests/integration/artifacts/

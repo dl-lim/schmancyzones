@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 schmancyzones contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+
+#include "layout.h"
+#include "zoneengine.h"
+
+#include <QColor>
+#include <QMap>
+#include <QStringList>
+
+namespace SZ
+{
+
+/// User settings. Defaults follow FancyZones unless noted.
+struct Settings {
+    // Dragging
+    bool shiftDrag = true; // true: hold Shift to show zones. false: zones always shown, Shift bypasses.
+    bool mouseSwitch = false; // right click while dragging toggles zones on/off
+    bool middleClickSpan = true; // middle click while dragging toggles multi-zone selection (FancyZones default: off)
+    bool makeDraggedWindowTransparent = true;
+    bool restoreSize = true; // restore the pre-zone size when dragging a window out of its zone (FancyZones default: off)
+    bool showZonesOnAllMonitors = false;
+    bool spanZonesAcrossMonitors = false; // one layout stretched across every monitor
+    OverlapAlgorithm overlapAlgorithm = OverlapAlgorithm::Smallest;
+
+    // Window behaviour
+    bool displayChangeMoveWindows = true; // keep windows in their zones when the work area changes
+    bool layoutChangeMoveWindows = false; // move windows into the same zone index when the layout changes
+    bool appLastZoneMoveWindows = false; // reopen apps in the zone they were last in
+    bool allowChildWindows = false; // snap transient/dialog windows too
+    QStringList excludedApps; // window classes, case-insensitive substring match
+
+    // Keyboard
+    bool moveWindowsBasedOnPosition = true; // arrows move by position; false = by zone index (FancyZones default: index)
+    bool moveWindowAcrossMonitors = false;
+    bool quickLayoutSwitch = true;
+    bool flashZonesOnQuickSwitch = true;
+    bool windowSwitching = true; // cycle windows that share a zone
+
+    // Appearance
+    QColor zoneColor = QColor(QStringLiteral("#AACDFF"));
+    QColor zoneBorderColor = QColor(QStringLiteral("#FFFFFF"));
+    QColor zoneHighlightColor = QColor(QStringLiteral("#008CFF"));
+    QColor zoneNumberColor = QColor(QStringLiteral("#000000"));
+    int zoneHighlightOpacity = 50; // percent
+    bool showZoneNumber = true;
+    bool layoutNameLabel = true;
+    int layoutNameLabelDuration = 1500; // ms
+
+    bool isExcluded(const QString &windowClass) const;
+
+    QJsonObject toJson() const;
+    static Settings fromJson(const QJsonObject &object);
+    bool operator==(const Settings &other) const = default;
+};
+
+/// Which layout is active on a monitor (output connector name) and virtual desktop.
+struct Assignment {
+    QString output; // e.g. "DP-2"; "*" for the combined area when spanning monitors
+    QString desktop; // virtual desktop id; empty = every desktop without its own assignment
+    QString layout; // layout id
+
+    bool operator==(const Assignment &other) const = default;
+};
+
+struct Config {
+    static constexpr int s_version = 1;
+
+    Settings settings;
+    QList<Layout> layouts;
+    QList<Assignment> assignments;
+    QMap<int, QString> quickKeys; // 0..9 -> layout id, for Ctrl+Meta+Alt+<digit>
+    QString defaultLayout; // used where nothing is assigned
+
+    static Config defaults();
+
+    const Layout *layout(const QString &id) const;
+    /// The layout in effect for an output and desktop (falls back to the default layout).
+    const Layout *layoutFor(const QString &output, const QString &desktop) const;
+    /// Assign a layout. With an empty @p desktop the assignment applies to all desktops of the output.
+    void assign(const QString &output, const QString &desktop, const QString &layoutId);
+
+    QJsonObject toJson() const;
+    static Config fromJson(const QJsonObject &object, QStringList *warnings = nullptr);
+
+    static QString defaultPath(); // $XDG_CONFIG_HOME/schmancyzones/config.json
+    static Config load(const QString &path, QStringList *warnings = nullptr);
+    bool save(const QString &path, QString *error = nullptr) const;
+};
+
+QString overlapAlgorithmToString(OverlapAlgorithm algorithm);
+OverlapAlgorithm overlapAlgorithmFromString(const QString &value);
+
+} // namespace SZ

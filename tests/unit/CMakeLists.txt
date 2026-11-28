@@ -1,0 +1,5 @@
+foreach(test tst_layout tst_zoneengine tst_config)
+    add_executable(${test} ${test}.cpp)
+    target_link_libraries(${test} schmancyzones_core Qt6::Test)
+    add_test(NAME ${test} COMMAND ${test})
+endforeach()

@@ -1,0 +1,30 @@
+services:
+  dev:
+    build:
+      context: docker
+    image: schmancyzones-dev
+    # Run as the host user so build output in the bind mount stays yours.
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /tmp/home
+    volumes:
+      - .:/src
+    working_dir: /src
+
+  # Configure, build and run the unit tests.
+  unit:
+    extends: dev
+    command: >
+      bash -c "cmake -S . -B build-docker -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
+      && cmake --build build-docker
+      && ctest --test-dir build-docker --output-on-failure"
+
+  # Install the build into the container and drive a headless KWin with fake input.
+  integration:
+    extends: dev
+    command: bash tests/integration/run.sh
+
+  # Build the Arch package from the working tree into ./dist.
+  package:
+    extends: dev
+    command: bash packaging/arch/build-in-container.sh
