@@ -1,7 +1,9 @@
 # SchmancyZones
 
-FancyZones-style window zones for KDE Plasma 6 (Wayland), built as a native KWin plugin with a
-layout editor.
+Windows PowerToys FancyZones-style window zones for KDE Plasma 6 (Wayland), built as a native KWin
+plugin with a layout editor.
+
+I made it because I couldn't find anything that fully replicates FancyZones natively on Linux.
 
 - **Hold Shift while dragging a window** to show the zones of the monitor under the cursor; drop to
   snap the window into the highlighted zone.
