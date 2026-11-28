@@ -61,7 +61,9 @@ build_package() {
 }
 
 if [ "$mode" = auto ]; then
-    if command -v gh > /dev/null && gh release download --repo "$repo" --pattern 'schmancyzones-[0-9]*.pkg.tar.zst' --dir "$work" 2>/dev/null; then
+    # Newest release, pre-releases included (GitHub's "latest" skips those).
+    tag=$(command -v gh > /dev/null && gh release list --repo "$repo" --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || true)
+    if [ -n "$tag" ] && gh release download "$tag" --repo "$repo" --pattern 'schmancyzones-[0-9]*.pkg.tar.zst' --dir "$work" 2>/dev/null; then
         package=$(ls "$work"/schmancyzones-[0-9]*.pkg.tar.zst | head -1)
         say "Checking the latest release package"
         if [ "$(matches "$package")" != yes ]; then
