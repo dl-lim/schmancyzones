@@ -158,6 +158,7 @@ private Q_SLOTS:
         const Settings themed = settings.withAccent(accent);
         QCOMPARE(themed.zoneHighlightColor, accent);
         QVERIFY(themed.zoneColor.lightness() > accent.lightness());
+        QVERIFY(themed.zoneBorderColor.lightness() < accent.lightness()); // borders: darker shade
         QCOMPARE(settings.withAccent(QColor()).zoneHighlightColor, settings.zoneHighlightColor); // no accent known
     }
 

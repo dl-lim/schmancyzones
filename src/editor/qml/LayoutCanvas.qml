@@ -35,7 +35,8 @@ Item {
     readonly property var appearance: backend.settings
     readonly property color accentColour: appearance.useAccentColour ? palette.highlight : appearance.zoneHighlightColor
     readonly property color fillColour: appearance.useAccentColour ? Qt.lighter(palette.highlight, 1.3) : appearance.zoneColor
-    readonly property color edgeColour: appearance.useAccentColour ? Qt.lighter(palette.highlight, 1.75) : appearance.zoneBorderColor
+    readonly property color edgeColour: appearance.useAccentColour ? Qt.darker(palette.highlight, 1.5) : appearance.zoneBorderColor
+    readonly property color handleColour: Qt.lighter(fillColour, 1.4) // light, so handles show on the dark preview
 
     function withAlpha(colour, alpha) {
         return Qt.rgba(colour.r, colour.g, colour.b, alpha)
@@ -264,7 +265,7 @@ Item {
                 width: handle.vertical ? 3 : 32
                 height: handle.vertical ? 32 : 3
                 radius: 1
-                color: canvas.edgeColour
+                color: canvas.handleColour
             }
 
             MouseArea {
@@ -332,7 +333,7 @@ Item {
                 radius: 1
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                color: canvas.edgeColour
+                color: canvas.handleColour
 
                 MouseArea {
                     anchors.fill: parent

@@ -103,13 +103,20 @@ kwriteconfig6 --file kwinrc --group Plugins --key schmancyzonesEnabled --delete
 qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
 ```
 
+## Updating
+
+Rebuild and reinstall (install steps 1 and 3), then **log out and back in**.
+
+Unloading and loading the plugin with `qdbus6` does not pick up a new version: KWin keeps the
+plugin's library in memory for as long as it runs, so a reload brings back the old code. Only a
+new KWin session loads the updated file. The layout editor is a separate program, so closing and
+reopening it is enough for editor-only changes.
+
 ### After KWin upgrades
 
 KWin only loads binary plugins built for its exact release; a mismatched plugin is simply not
 loaded. A pacman hook warns when `kwin` is upgraded past the version the package was built for.
-Refresh the build image with `docker compose build --pull dev`, then repeat install steps 1, 3 and 4.
-Step 4 reloads the plugin: run the `UnloadPlugin` command from "Going back to KWin's own snapping"
-first, then `LoadPlugin`.
+Refresh the build image with `docker compose build --pull dev`, then update as above.
 
 ### Uninstall
 

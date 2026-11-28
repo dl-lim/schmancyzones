@@ -103,7 +103,7 @@ Settings Settings::withAccent(const QColor &accent) const
     if (useAccentColour && accent.isValid()) {
         result.zoneHighlightColor = accent;
         result.zoneColor = accent.lighter(130);
-        result.zoneBorderColor = accent.lighter(175);
+        result.zoneBorderColor = accent.darker(150);
     }
     return result;
 }

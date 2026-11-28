@@ -40,7 +40,7 @@ struct Settings {
 
     // Appearance (default palette: EndeavourOS purple)
     QColor zoneColor = QColor(QStringLiteral("#9B6FD4"));
-    QColor zoneBorderColor = QColor(QStringLiteral("#E2D4F7"));
+    QColor zoneBorderColor = QColor(QStringLiteral("#4E2382")); // darker shade of the zone purple
     QColor zoneHighlightColor = QColor(QStringLiteral("#7F3FBF"));
     QColor zoneNumberColor = QColor(QStringLiteral("#FFFFFF"));
     int zoneHighlightOpacity = 35; // percent; unselected zones use half of this
