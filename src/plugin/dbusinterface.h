@@ -22,6 +22,8 @@ public:
 
 public Q_SLOTS:
     Q_SCRIPTABLE QString version() const;
+    /// Changes with every build: shows which implementation is running.
+    Q_SCRIPTABLE QString buildId() const;
     Q_SCRIPTABLE QString configPath() const;
     Q_SCRIPTABLE void reloadConfig();
     Q_SCRIPTABLE QString outputs() const;

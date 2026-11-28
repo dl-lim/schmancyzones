@@ -138,7 +138,7 @@ SchmancyZones::SchmancyZones()
 
     setupShortcuts();
     m_dbus = std::make_unique<DBusInterface>(this);
-    qCInfo(SZ_LOG) << "loaded with" << m_config.layouts.size() << "layouts from" << m_configPath;
+    qCInfo(SZ_LOG) << "build" << SCHMANCYZONES_BUILD_ID << "loaded with" << m_config.layouts.size() << "layouts from" << m_configPath;
 }
 
 SchmancyZones::~SchmancyZones()

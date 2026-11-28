@@ -26,6 +26,17 @@ else
     cmake --install "$build" --prefix "$prefix" > /dev/null
 fi
 
+# A second, distinct build of the implementation library, used to test updating a running KWin.
+update_build=$src/build-docker-update
+update_dir=/tmp/sz-update
+cmake -S "$src" -B "$update_build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_EDITOR=OFF -DBUILD_TESTING=OFF -DSCHMANCYZONES_BUILD_TAG=update-test > /dev/null
+cmake --build "$update_build" --target schmancyzones_impl > /dev/null
+rm -rf "$update_dir" && mkdir -p "$update_dir"
+cp "$update_build/src/plugin/current" "$update_dir/"
+find "$update_build" -name 'schmancyzones-impl-*.so' -exec cp {} "$update_dir/" \;
+export SZ_UPDATE_DIR=$update_dir
+
 generated=$src/tests/integration/generated
 rm -rf "$generated"
 python3 -m pywayland.scanner -i /usr/share/wayland/wayland.xml \

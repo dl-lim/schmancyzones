@@ -411,6 +411,39 @@ class ZoneTests(KWinTestCase):
         self.assertNotIn("qrc:/editor", result.stderr, result.stderr)
 
 
+    def test_20_update_without_restarting_kwin(self):
+        """Install a different build, reload the plugin over D-Bus, and the new code runs."""
+        import os
+        import shutil
+
+        update_dir = Path(os.environ["SZ_UPDATE_DIR"])
+        new_name = (update_dir / "current").read_text().strip()
+        new_id = new_name.removeprefix("schmancyzones-impl-").removesuffix(".so")
+        old_id = str(self.session.zones().buildId())
+        self.assertNotEqual(old_id, new_id, "the update build must differ")
+
+        # What the package upgrade does: replace the implementation file and the pointer to it.
+        impl_dir = Path(os.environ["SZ_PREFIX"]) / "lib" / "schmancyzones"
+        for old in impl_dir.glob("schmancyzones-impl-*.so"):
+            old.unlink()
+        shutil.copy(update_dir / new_name, impl_dir / new_name)
+        shutil.copy(update_dir / "current", impl_dir / "current")
+
+        plugins = self.session.kwin_plugins()
+        plugins.UnloadPlugin("schmancyzones")
+        wait_for(lambda: not self.session.bus.name_has_owner("org.kde.schmancyzones"), message="plugin unloaded")
+        self.assertTrue(plugins.LoadPlugin("schmancyzones"))
+        wait_for(lambda: self.session.bus.name_has_owner("org.kde.schmancyzones"), message="plugin reloaded")
+        self.assertEqual(str(self.session.zones().buildId()), new_id)
+
+        # The editor opened by test 18 sits on top of the test window; close it, then check the
+        # reloaded plugin still snaps windows.
+        subprocess.run(["pkill", "-f", "schmancyzones-editor"], check=False)
+        wait_for(lambda: not any(w["caption"].startswith("SchmancyZones") for w in self.session.windows()), message="editor closed")
+        self.shift_drag_to(200, MID_Y)
+        self.wait_geometry(ZONE[0])
+
+
 class MultiMonitorTests(KWinTestCase):
     """Two 1600x1000 monitors side by side."""
 

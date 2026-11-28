@@ -143,6 +143,12 @@ class KWinSession:
         obj = self.bus.get_object("org.kde.schmancyzones", "/SchmancyZones")
         return dbus.Interface(obj, "org.kde.schmancyzones")
 
+    def kwin_plugins(self):
+        return dbus.Interface(self.session_object("org.kde.KWin", "/Plugins"), "org.kde.KWin.Plugins")
+
+    def session_object(self, service: str, path: str):
+        return self.bus.get_object(service, path)
+
     def kwin(self):
         return dbus.Interface(self.bus.get_object("org.kde.KWin", "/KWin"), "org.kde.KWin")
 

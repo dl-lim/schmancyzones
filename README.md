@@ -1,18 +1,14 @@
 # SchmancyZones
 
-Windows PowerToys FancyZones-style window zones for KDE Plasma 6 (Wayland), built as a native KWin
-plugin with a layout editor.
+Windows PowerToys FancyZones-style window zones for KDE Plasma 6 (Wayland), built as a native KWin plugin with a layout editor.
 
 I made it because I couldn't find anything that fully replicates FancyZones natively on Linux.
 
-- **Hold Shift while dragging a window** to show the zones of the monitor under the cursor; drop to
-  snap the window into the highlighted zone.
-- **Drop on the boundary between zones** to span the window across them. "On the boundary" means
-  within the layout's *span distance* (sensitivity radius, 20 px by default) of a neighbouring zone.
+- **Hold Shift while dragging a window** to show the zones of the monitor under the cursor; drop to snap the window into the highlighted zone.
+- **Drop on the boundary between zones** to span the window across them. "On the boundary" means within the layout's *span distance* (sensitivity radius, 20 px by default) of a neighbouring zone.
 - **Hold Ctrl** (or middle-click) while dragging to select a rectangular range of zones.
 - **Design your own layouts**: grids you split and merge, or free-form canvas zones that can overlap.
-- Per-monitor and per-virtual-desktop layouts, quick layout switching, keyboard moves, window
-  cycling within a zone, size restore, excluded apps, colours: see [Features](#features).
+- Per-monitor and per-virtual-desktop layouts, quick layout switching, keyboard moves, window cycling within a zone, size restore, excluded apps, colours: see [Features](#features).
 
 ## Install (Arch Linux)
 
@@ -30,9 +26,7 @@ This writes `dist/schmancyzones-<version>-x86_64.pkg.tar.zst`.
 
 ### 2. Turn off KWin's screen-edge snapping
 
-By default, KWin maximises a window dragged to the top edge and half-tiles one dragged to a side
-edge. Turn that off so plain drags stay free and zones are the only snapping. This only changes
-settings, so step "Going back to KWin's own snapping" below restores it.
+By default, KWin maximises a window dragged to the top edge and half-tiles one dragged to a side edge. Turn that off so plain drags stay free and zones are the only snapping. This only changes settings, so step "Going back to KWin's own snapping" below restores it.
 
 ```sh
 kwriteconfig6 --file kwinrc --group Windows --key ElectricBorderMaximize false
@@ -40,9 +34,7 @@ kwriteconfig6 --file kwinrc --group Windows --key ElectricBorderTiling false
 qdbus6 org.kde.KWin /KWin reconfigure
 ```
 
-You do not need to turn off KWin's own Shift-drag tiling (Meta+T layouts). KWin 6.8 has no setting
-for it, but SchmancyZones takes over Shift while it handles a drag, so KWin's version never fires.
-Your KWin tile layouts stay saved and work again whenever SchmancyZones is not running.
+You do not need to turn off KWin's own Shift-drag tiling (Meta+T layouts). KWin 6.8 has no setting for it, but SchmancyZones takes over Shift while it handles a drag, so KWin's version never fires. Your KWin tile layouts stay saved and work again whenever SchmancyZones is not running.
 
 ### 3. Install
 
@@ -105,18 +97,45 @@ qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
 
 ## Updating
 
-Rebuild and reinstall (install steps 1 and 3), then **log out and back in**.
+Updates take effect without logging out.
 
-Unloading and loading the plugin with `qdbus6` does not pick up a new version: KWin keeps the
-plugin's library in memory for as long as it runs, so a reload brings back the old code. Only a
-new KWin session loads the updated file. The layout editor is a separate program, so closing and
-reopening it is enough for editor-only changes.
+1. Build the package:
+
+   ```sh
+   docker compose run --rm package
+   ```
+
+2. Install it:
+
+   ```sh
+   yay -U dist/schmancyzones-0.1.0-1-x86_64.pkg.tar.zst
+   ```
+
+3. Reload the plugin in the running session:
+
+   ```sh
+   qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
+   ```
+
+   ```sh
+   qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
+   ```
+
+4. Close and reopen the editor if it is open.
+
+To see which build is running:
+
+```sh
+qdbus6 org.kde.schmancyzones /SchmancyZones buildId
+```
+
+How this works: KWin keeps a plugin's library in memory for its whole session and never re-reads it. So the plugin KWin loads is a small loader that never changes, and the real code is installed as `/usr/lib/schmancyzones/schmancyzones-impl-<build id>.so`, under a new name for every build. Reloading the plugin makes the loader pick up the newly installed file.
+
+Releases before the loader existed have to be replaced once by logging out and back in (or restarting KWin with `kwin_wayland --replace`).
 
 ### After KWin upgrades
 
-KWin only loads binary plugins built for its exact release; a mismatched plugin is simply not
-loaded. A pacman hook warns when `kwin` is upgraded past the version the package was built for.
-Refresh the build image with `docker compose build --pull dev`, then update as above.
+KWin only loads binary plugins built for its exact release; a mismatched plugin is simply not loaded. A pacman hook warns when `kwin` is upgraded past the version the package was built for. Refresh the build image with `docker compose build --pull dev`, then update as above.
 
 ### Uninstall
 
@@ -141,25 +160,18 @@ yay -R schmancyzones
 | Cycle windows in a zone | Ctrl+Meta+Alt+PgUp / PgDn |
 | Open the editor | Meta+Shift+E |
 
-Shortcuts can be changed in System Settings › Keyboard › Shortcuts › KWin (search "SchmancyZones").
-The FancyZones defaults (Meta+Arrow, Meta+PgUp/PgDn) are taken by Plasma by default, hence the
-Ctrl+Meta+Alt defaults.
+Shortcuts can be changed in System Settings › Keyboard › Shortcuts › KWin (search "SchmancyZones"). The FancyZones defaults (Meta+Arrow, Meta+PgUp/PgDn) are taken by Plasma by default, hence the Ctrl+Meta+Alt defaults.
 
-KWin's own Shift-drag tiling is kept out of the way while SchmancyZones manages a drag, and KWin's
-screen-edge maximise/tile is suspended only while zones are shown.
+KWin's own Shift-drag tiling is kept out of the way while SchmancyZones manages a drag, and KWin's screen-edge maximise/tile is suspended only while zones are shown.
 
 ### Editing layouts
 
-- **Grid layouts**: click a zone to split it with a vertical line, Shift+click for a horizontal line.
-  Drag from one zone to another to select a range, then **Merge**. Drag the yellow handles to resize.
-- **Canvas layouts**: add zones, drag them to move, drag the corner handle to resize. Zones may
-  overlap; *When zones overlap* in Settings decides which one a drop picks.
+- **Grid layouts**: click a zone to split it with a vertical line, Shift+click for a horizontal line. Drag from one zone to another to select a range, then **Merge**. Drag the yellow handles to resize.
+- **Canvas layouts**: add zones, drag them to move, drag the corner handle to resize. Zones may overlap; *When zones overlap* in Settings decides which one a drop picks.
 - Per layout: name, spacing (gaps), span distance, quick-switch key, default layout.
-- **Apply to monitor** assigns the layout to the selected monitor, either for all virtual desktops
-  or only the current one.
+- **Apply to monitor** assigns the layout to the selected monitor, either for all virtual desktops or only the current one.
 
-Changes are written to `~/.config/schmancyzones/config.json` on **Save**; the plugin reloads it
-immediately. The file can also be edited by hand.
+Changes are written to `~/.config/schmancyzones/config.json` on **Save**; the plugin reloads it immediately. The file can also be edited by hand.
 
 ## Features
 
@@ -198,16 +210,9 @@ docker compose run --rm package       # build the Arch package into dist/
 docker compose run --rm package-test  # install that package in a clean container and run the end-to-end tests
 ```
 
-The end-to-end tests start `kwin_wayland --virtual` (one and two monitors) with the plugin, open real
-Wayland client windows and drive them with KWin's fake-input protocol: Shift-drag into zones,
-boundary spanning, Ctrl/middle-click ranges, size restore, Esc, right-click toggle, edge-maximise
-suppression, keyboard shortcuts, layout switching, configuration reloads, excluded apps, window
-cycling, the editor, and multi-monitor behaviour. Screenshots of the overlay are saved to
-`tests/integration/artifacts/`.
+The end-to-end tests start `kwin_wayland --virtual` (one and two monitors) with the plugin, open real Wayland client windows and drive them with KWin's fake-input protocol: Shift-drag into zones, boundary spanning, Ctrl/middle-click ranges, size restore, Esc, right-click toggle, edge-maximise suppression, keyboard shortcuts, layout switching, configuration reloads, excluded apps, window cycling, the editor, and multi-monitor behaviour. Screenshots of the overlay are saved to `tests/integration/artifacts/`.
 
-KWin 6.8 needs a render device; without a GPU in the container it uses Mesa's software renderer
-through `/dev/udmabuf`, which `compose.yaml` passes in (group `kvm`, GID 992 by default; override
-with `UDMABUF_GID`).
+KWin 6.8 needs a render device; without a GPU in the container it uses Mesa's software renderer through `/dev/udmabuf`, which `compose.yaml` passes in (group `kvm`, GID 992 by default; override with `UDMABUF_GID`).
 
 ### Layout
 

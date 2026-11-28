@@ -43,6 +43,11 @@ QString DBusInterface::version() const
     return QStringLiteral(SCHMANCYZONES_VERSION);
 }
 
+QString DBusInterface::buildId() const
+{
+    return QStringLiteral(SCHMANCYZONES_BUILD_ID);
+}
+
 QString DBusInterface::configPath() const
 {
     return SZ::Config::defaultPath();
