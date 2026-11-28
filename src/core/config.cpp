@@ -103,7 +103,7 @@ Settings Settings::withAccent(const QColor &accent) const
     if (useAccentColour && accent.isValid()) {
         result.zoneHighlightColor = accent;
         result.zoneColor = accent.lighter(130);
-        result.zoneBorderColor = accent.darker(150);
+        result.zoneBorderColor = accent.lighter(175);
     }
     return result;
 }
@@ -251,8 +251,8 @@ Config Config::fromJson(const QJsonObject &object, QStringList *warnings)
     Config config;
     QJsonObject settingsObject = object.value(QStringLiteral("settings")).toObject();
     const int version = object.value(QStringLiteral("version")).toInt(1);
-    if (version < 3 && settingsObject.value(QStringLiteral("zoneBorderColor")).toString().compare(QLatin1String("#E2D4F7"), Qt::CaseInsensitive) == 0) {
-        settingsObject.remove(QStringLiteral("zoneBorderColor")); // version 2's pale default
+    if (version < 5 && settingsObject.value(QStringLiteral("zoneBorderColor")).toString().compare(QLatin1String("#4E2382"), Qt::CaseInsensitive) == 0) {
+        settingsObject.remove(QStringLiteral("zoneBorderColor")); // version 4's dark purple default
     }
     if (version < 2) {
         // Version 1 wrote the old FancyZones-blue defaults into every file. Replace values that

@@ -40,7 +40,7 @@ struct Settings {
 
     // Appearance (default palette: EndeavourOS purple)
     QColor zoneColor = QColor(QStringLiteral("#9B6FD4"));
-    QColor zoneBorderColor = QColor(QStringLiteral("#4E2382")); // darker shade of the zone purple
+    QColor zoneBorderColor = QColor(QStringLiteral("#E2D4F7")); // purplish white, drawn at low opacity
     QColor zoneHighlightColor = QColor(QStringLiteral("#7F3FBF"));
     QColor zoneNumberColor = QColor(QStringLiteral("#FFFFFF"));
     int zoneHighlightOpacity = 35; // percent; unselected zones use half of this
@@ -69,9 +69,9 @@ struct Assignment {
 
 struct Config {
     // 2: new default palette; version 1 files still holding the old default colours are migrated.
-    // 3: dark border default; files still holding version 2's pale border default are migrated.
     // 4: Horizontal/Vertical default layouts by monitor orientation; added to older files.
-    static constexpr int s_version = 4;
+    // 5: purplish-white border default; files still holding version 4's dark purple are migrated.
+    static constexpr int s_version = 5;
 
     Settings settings;
     QList<Layout> layouts;

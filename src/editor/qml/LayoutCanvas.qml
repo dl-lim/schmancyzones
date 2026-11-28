@@ -35,7 +35,7 @@ Item {
     readonly property var appearance: backend.settings
     readonly property color accentColour: appearance.useAccentColour ? palette.highlight : appearance.zoneHighlightColor
     readonly property color fillColour: appearance.useAccentColour ? Qt.lighter(palette.highlight, 1.3) : appearance.zoneColor
-    readonly property color edgeColour: appearance.useAccentColour ? Qt.darker(palette.highlight, 1.5) : appearance.zoneBorderColor
+    readonly property color edgeColour: appearance.useAccentColour ? Qt.lighter(palette.highlight, 1.75) : appearance.zoneBorderColor
     readonly property color handleColour: Qt.lighter(fillColour, 1.4) // light, so handles show on the dark preview
 
     function withAlpha(colour, alpha) {
@@ -79,7 +79,7 @@ Item {
             height: modelData.height * canvas.height
             radius: 2
             color: selected ? canvas.withAlpha(canvas.accentColour, 0.75) : canvas.withAlpha(canvas.fillColour, canvas.hoverZone === modelData.index ? 0.45 : 0.3)
-            border.color: canvas.withAlpha(canvas.edgeColour, canvas.hoverZone === modelData.index ? 1 : 0.85)
+            border.color: canvas.withAlpha(canvas.edgeColour, canvas.hoverZone === modelData.index ? 0.7 : 0.4)
             border.width: 1
 
             ZoneLabel {
@@ -299,7 +299,7 @@ Item {
             z: selected ? 10 : index
             radius: 2
             color: selected ? canvas.withAlpha(canvas.accentColour, 0.7) : canvas.withAlpha(canvas.fillColour, 0.35)
-            border.color: canvas.withAlpha(canvas.edgeColour, selected ? 1 : 0.85)
+            border.color: canvas.withAlpha(canvas.edgeColour, selected ? 0.7 : 0.4)
             border.width: 1
 
             function commit() {

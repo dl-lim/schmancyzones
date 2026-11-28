@@ -193,14 +193,16 @@ private Q_SLOTS:
         const Config v2 = Config::fromJson(object);
         QCOMPARE(v2.settings.zoneColor, QColor(QStringLiteral("#AACDFF")));
 
-        // ...but lose version 2's pale border default.
-        settings[QStringLiteral("zoneBorderColor")] = QStringLiteral("#E2D4F7");
+        // Version 4 files lose version 4's dark purple border default...
+        settings[QStringLiteral("zoneBorderColor")] = QStringLiteral("#4E2382");
         object[QStringLiteral("settings")] = settings;
+        object[QStringLiteral("version")] = 4;
         QCOMPARE(Config::fromJson(object).settings.zoneBorderColor, defaults.zoneBorderColor);
+        QCOMPARE(defaults.zoneBorderColor, QColor(QStringLiteral("#E2D4F7")));
 
-        // Version 3 files are taken as written.
-        object[QStringLiteral("version")] = 3;
-        QCOMPARE(Config::fromJson(object).settings.zoneBorderColor, QColor(QStringLiteral("#E2D4F7")));
+        // ...and version 5 files are taken as written.
+        object[QStringLiteral("version")] = 5;
+        QCOMPARE(Config::fromJson(object).settings.zoneBorderColor, QColor(QStringLiteral("#4E2382")));
     }
 
     void accentColours()
@@ -212,7 +214,7 @@ private Q_SLOTS:
         const Settings themed = settings.withAccent(accent);
         QCOMPARE(themed.zoneHighlightColor, accent);
         QVERIFY(themed.zoneColor.lightness() > accent.lightness());
-        QVERIFY(themed.zoneBorderColor.lightness() < accent.lightness()); // borders: darker shade
+        QVERIFY(themed.zoneBorderColor.lightness() > themed.zoneColor.lightness()); // borders: pale tint
         QCOMPARE(settings.withAccent(QColor()).zoneHighlightColor, settings.zoneHighlightColor); // no accent known
     }
 
