@@ -31,6 +31,41 @@ Item {
         return backend.zoneAt(x / width, y / height)
     }
 
+    // Same colours as the drag overlay: configured palette, or the Plasma accent colour.
+    readonly property var appearance: backend.settings
+    readonly property color accentColour: appearance.useAccentColour ? palette.highlight : appearance.zoneHighlightColor
+    readonly property color fillColour: appearance.useAccentColour ? Qt.lighter(palette.highlight, 1.3) : appearance.zoneColor
+    readonly property color edgeColour: appearance.useAccentColour ? Qt.lighter(palette.highlight, 1.75) : appearance.zoneBorderColor
+
+    function withAlpha(colour, alpha) {
+        return Qt.rgba(colour.r, colour.g, colour.b, alpha)
+    }
+
+    component ZoneLabel: Column {
+        property int number
+        property int pixelWidth
+        property int pixelHeight
+        property real zoneWidth
+        property real zoneHeight
+        anchors.centerIn: parent
+        spacing: 2
+        Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: parent.number
+            color: "white"
+            font.pixelSize: Math.max(14, Math.min(parent.zoneWidth, parent.zoneHeight) / 6)
+            font.bold: true
+        }
+        Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: parent.zoneWidth > 70 && parent.zoneHeight > 50
+            text: parent.pixelWidth + " × " + parent.pixelHeight
+            color: "white"
+            opacity: 0.85
+            font.pixelSize: Math.max(10, Math.min(13, parent.zoneWidth / 9))
+        }
+    }
+
     // ---- grid zones -------------------------------------------------------
     Repeater {
         model: canvas.isGrid ? canvas.layoutData.zones : []
@@ -41,17 +76,17 @@ Item {
             y: modelData.y * canvas.height
             width: modelData.width * canvas.width
             height: modelData.height * canvas.height
-            radius: 4
-            color: selected ? "#3d8ee6" : "#5b6b80"
-            border.color: canvas.hoverZone === modelData.index ? "#ffffff" : "#9fb2c8"
-            border.width: 2
+            radius: 2
+            color: selected ? canvas.withAlpha(canvas.accentColour, 0.75) : canvas.withAlpha(canvas.fillColour, canvas.hoverZone === modelData.index ? 0.45 : 0.3)
+            border.color: canvas.withAlpha(canvas.edgeColour, canvas.hoverZone === modelData.index ? 1 : 0.6)
+            border.width: 1
 
-            Label {
-                anchors.centerIn: parent
-                text: modelData.index + 1
-                color: "white"
-                font.pixelSize: Math.max(14, Math.min(parent.width, parent.height) / 5)
-                font.bold: true
+            ZoneLabel {
+                number: modelData.index + 1
+                pixelWidth: modelData.pixelWidth
+                pixelHeight: modelData.pixelHeight
+                zoneWidth: parent.width
+                zoneHeight: parent.height
             }
         }
     }
@@ -107,6 +142,71 @@ Item {
         }
     }
 
+    // Split-in-half buttons on the zone under the pointer.
+    Repeater {
+        model: canvas.isGrid ? canvas.layoutData.zones : []
+        delegate: Row {
+            id: tools
+            required property var modelData
+            readonly property real zoneRight: (modelData.x + modelData.width) * canvas.width
+            visible: (canvas.hoverZone === modelData.index || toolsHover.hovered) && !canvas.dragging
+                     && modelData.width * canvas.width > 90 && modelData.height * canvas.height > 60
+            x: zoneRight - width - 6
+            y: modelData.y * canvas.height + 6
+            spacing: 4
+            z: 5
+
+            HoverHandler { id: toolsHover }
+
+            component HalfButton: Button {
+                property bool verticalLine
+                implicitWidth: 34
+                implicitHeight: 26
+                padding: 2
+                ToolTip.visible: hovered
+                ToolTip.delay: 300
+                ToolTip.text: verticalLine ? "Split in half side by side" : "Split in half top and bottom"
+                contentItem: Item {
+                    // A box with a centre line showing the split.
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 18
+                        height: 14
+                        color: "transparent"
+                        border.color: "white"
+                        border.width: 1
+                        radius: 1
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: verticalLine ? 1 : parent.width
+                            height: verticalLine ? parent.height : 1
+                            color: "white"
+                        }
+                    }
+                }
+                background: Rectangle {
+                    radius: 2
+                    color: parent.down ? canvas.accentColour : canvas.withAlpha(canvas.accentColour, parent.hovered ? 0.9 : 0.6)
+                }
+            }
+
+            HalfButton {
+                verticalLine: true
+                onClicked: {
+                    backend.splitZoneHalf(tools.modelData.index, true)
+                    canvas.selection = []
+                }
+            }
+            HalfButton {
+                verticalLine: false
+                onClicked: {
+                    backend.splitZoneHalf(tools.modelData.index, false)
+                    canvas.selection = []
+                }
+            }
+        }
+    }
+
     // Divider handles: dragged locally, committed on release.
     Repeater {
         model: canvas.isGrid ? canvas.layoutData.dividers : []
@@ -121,16 +221,15 @@ Item {
             y: vertical ? modelData.start * canvas.height : dragPosition * canvas.height - thickness / 2
             width: vertical ? thickness : (modelData.end - modelData.start) * canvas.width
             height: vertical ? (modelData.end - modelData.start) * canvas.height : thickness
-            color: handleArea.containsMouse || handleArea.pressed ? "#ffd166" : "transparent"
-            opacity: 0.9
-            radius: 3
+            color: handleArea.containsMouse || handleArea.pressed ? canvas.withAlpha(canvas.accentColour, 0.35) : "transparent"
+            radius: 1
 
             Rectangle {
                 anchors.centerIn: parent
-                width: handle.vertical ? 4 : 36
-                height: handle.vertical ? 36 : 4
-                radius: 2
-                color: "#ffd166"
+                width: handle.vertical ? 3 : 32
+                height: handle.vertical ? 32 : 3
+                radius: 1
+                color: canvas.edgeColour
             }
 
             MouseArea {
@@ -162,22 +261,23 @@ Item {
             width: modelData.width * canvas.width
             height: modelData.height * canvas.height
             z: selected ? 10 : index
-            radius: 4
-            color: selected ? "#3d8ee6" : "#5b6b80"
-            opacity: 0.85
-            border.color: "#9fb2c8"
-            border.width: 2
+            radius: 2
+            color: selected ? canvas.withAlpha(canvas.accentColour, 0.7) : canvas.withAlpha(canvas.fillColour, 0.35)
+            border.color: canvas.withAlpha(canvas.edgeColour, selected ? 1 : 0.6)
+            border.width: 1
 
             function commit() {
                 backend.setCanvasZone(index, x / canvas.width, y / canvas.height, width / canvas.width, height / canvas.height)
             }
 
-            Label {
-                anchors.centerIn: parent
-                text: zoneItem.index + 1
-                color: "white"
-                font.pixelSize: Math.max(14, Math.min(parent.width, parent.height) / 5)
-                font.bold: true
+            ZoneLabel {
+                // Live while dragging or resizing.
+                readonly property var screen: backend.screens[backend.screenIndex] || ({ width: 1920, height: 1080 })
+                number: zoneItem.index + 1
+                pixelWidth: Math.round(zoneItem.width / canvas.width * screen.width)
+                pixelHeight: Math.round(zoneItem.height / canvas.height * screen.height)
+                zoneWidth: zoneItem.width
+                zoneHeight: zoneItem.height
             }
 
             MouseArea {
@@ -194,10 +294,10 @@ Item {
             Rectangle {
                 width: 16
                 height: 16
-                radius: 3
+                radius: 1
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                color: "#ffd166"
+                color: canvas.edgeColour
 
                 MouseArea {
                     anchors.fill: parent

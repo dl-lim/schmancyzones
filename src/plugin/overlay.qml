@@ -30,12 +30,12 @@ Window {
             y: modelData.y
             width: modelData.width
             height: modelData.height
-            radius: 6
+            radius: 2
             color: highlighted
                 ? Qt.rgba(root.highlightColor.r, root.highlightColor.g, root.highlightColor.b, root.highlightOpacity)
-                : Qt.rgba(root.zoneColor.r, root.zoneColor.g, root.zoneColor.b, root.highlightOpacity * 0.6)
-            border.color: root.borderColor
-            border.width: 2
+                : Qt.rgba(root.zoneColor.r, root.zoneColor.g, root.zoneColor.b, root.highlightOpacity * 0.5)
+            border.color: Qt.rgba(root.borderColor.r, root.borderColor.g, root.borderColor.b, 0.7)
+            border.width: 1
 
             Text {
                 anchors.centerIn: parent
@@ -55,10 +55,10 @@ Window {
         y: root.target ? root.target.y : 0
         width: root.target ? root.target.width : 0
         height: root.target ? root.target.height : 0
-        radius: 6
+        radius: 2
         color: "transparent"
         border.color: root.highlightColor
-        border.width: 4
+        border.width: 2
     }
 
     Rectangle {
@@ -67,7 +67,7 @@ Window {
         y: parent.height * 0.08
         width: labelText.implicitWidth + 32
         height: labelText.implicitHeight + 20
-        radius: 8
+        radius: 3
         color: "#262626"
 
         Text {

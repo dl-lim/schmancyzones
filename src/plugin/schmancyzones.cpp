@@ -13,7 +13,9 @@
 #include "window.h"
 #include "workspace.h"
 
+#include <KConfigGroup>
 #include <KGlobalAccel>
+#include <KSharedConfig>
 
 #include <QAction>
 #include <QDir>
@@ -635,6 +637,28 @@ void SchmancyZones::handleMoveFinished(Window *window)
     }
 }
 
+SZ::Settings SchmancyZones::appearance() const
+{
+    if (!m_config.settings.useAccentColour) {
+        return m_config.settings;
+    }
+    // Plasma's accent colour, or the colour scheme's selection colour when no accent is set.
+    KSharedConfig::Ptr globals = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+    globals->reparseConfiguration();
+    auto parse = [](const QString &value) {
+        const QStringList parts = value.split(QLatin1Char(','));
+        if (parts.size() < 3) {
+            return QColor(value.trimmed()); // also accepts #rrggbb
+        }
+        return QColor(parts[0].trimmed().toInt(), parts[1].trimmed().toInt(), parts[2].trimmed().toInt());
+    };
+    QColor accent = parse(globals->group(QStringLiteral("General")).readEntry("AccentColor", QString()));
+    if (!accent.isValid()) {
+        accent = parse(globals->group(QStringLiteral("Colors:Selection")).readEntry("BackgroundNormal", QString()));
+    }
+    return m_config.settings.withAccent(accent);
+}
+
 void SchmancyZones::updateOverlay()
 {
     if (!m_drag.window || !m_drag.active) {
@@ -645,7 +669,7 @@ void SchmancyZones::updateOverlay()
     for (OverlayScreen &screen : screens) {
         screen.label.clear(); // the layout name is only shown when switching layouts
     }
-    m_overlay->show(screens, m_config.settings);
+    m_overlay->show(screens, appearance());
 }
 
 void SchmancyZones::handleWorkAreaChanged()
@@ -902,7 +926,7 @@ void SchmancyZones::flashZones()
             screen.label.clear();
         }
     }
-    m_overlay->flash(screens, m_config.settings, m_config.settings.layoutNameLabelDuration);
+    m_overlay->flash(screens, appearance(), m_config.settings.layoutNameLabelDuration);
 }
 
 void SchmancyZones::launchEditor()

@@ -39,6 +39,7 @@ const BoolField s_boolFields[] = {
     {"flashZonesOnQuickSwitch", &Settings::flashZonesOnQuickSwitch},
     {"windowSwitching", &Settings::windowSwitching},
     {"showZoneNumber", &Settings::showZoneNumber},
+    {"useAccentColour", &Settings::useAccentColour},
     {"layoutNameLabel", &Settings::layoutNameLabel},
 };
 
@@ -94,6 +95,17 @@ bool Settings::isExcluded(const QString &windowClass) const
         }
     }
     return false;
+}
+
+Settings Settings::withAccent(const QColor &accent) const
+{
+    Settings result = *this;
+    if (useAccentColour && accent.isValid()) {
+        result.zoneHighlightColor = accent;
+        result.zoneColor = accent.lighter(130);
+        result.zoneBorderColor = accent.lighter(175);
+    }
+    return result;
 }
 
 QJsonObject Settings::toJson() const
@@ -230,7 +242,31 @@ QJsonObject Config::toJson() const
 Config Config::fromJson(const QJsonObject &object, QStringList *warnings)
 {
     Config config;
-    config.settings = Settings::fromJson(object.value(QStringLiteral("settings")).toObject());
+    QJsonObject settingsObject = object.value(QStringLiteral("settings")).toObject();
+    if (object.value(QStringLiteral("version")).toInt(1) < 2) {
+        // Version 1 wrote the old FancyZones-blue defaults into every file. Replace values that
+        // are still those defaults so existing installs get the new look; keep anything customised.
+        const struct {
+            const char *key;
+            QJsonValue oldDefault;
+        } oldDefaults[] = {
+            {"zoneColor", QStringLiteral("#AACDFF")},
+            {"zoneBorderColor", QStringLiteral("#FFFFFF")},
+            {"zoneHighlightColor", QStringLiteral("#008CFF")},
+            {"zoneNumberColor", QStringLiteral("#000000")},
+            {"zoneHighlightOpacity", 50},
+        };
+        for (const auto &field : oldDefaults) {
+            const QString key = QLatin1String(field.key);
+            const QJsonValue value = settingsObject.value(key);
+            const bool sameNumber = value.isDouble() && field.oldDefault.isDouble() && value.toDouble() == field.oldDefault.toDouble();
+            const bool sameColour = value.isString() && value.toString().compare(field.oldDefault.toString(), Qt::CaseInsensitive) == 0;
+            if (sameNumber || sameColour) {
+                settingsObject.remove(key);
+            }
+        }
+    }
+    config.settings = Settings::fromJson(settingsObject);
 
     for (const QJsonValue &value : object.value(QStringLiteral("layouts")).toArray()) {
         QString error;

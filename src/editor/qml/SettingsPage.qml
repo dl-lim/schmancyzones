@@ -102,10 +102,19 @@ ScrollView {
             Layout.fillWidth: true
             ColumnLayout {
                 anchors.fill: parent
-                ColourField { label: "Zone colour"; key: "zoneColor" }
-                ColourField { label: "Highlight colour"; key: "zoneHighlightColor" }
-                ColourField { label: "Border colour"; key: "zoneBorderColor" }
+                Toggle { key: "useAccentColour"; text: "Use the Plasma accent colour for zones"; help: "Zone, highlight and border colours follow your colour scheme instead of the colours below." }
+                ColumnLayout {
+                    enabled: !page.s.useAccentColour
+                    opacity: enabled ? 1 : 0.5
+                    ColourField { label: "Zone colour"; key: "zoneColor" }
+                    ColourField { label: "Highlight colour"; key: "zoneHighlightColor" }
+                    ColourField { label: "Border colour"; key: "zoneBorderColor" }
+                }
                 ColourField { label: "Number colour"; key: "zoneNumberColor" }
+                Button {
+                    text: "Reset to EndeavourOS purple"
+                    onClicked: backend.resetAppearance()
+                }
                 RowLayout {
                     Label { text: "Zone opacity"; Layout.preferredWidth: 200 }
                     Slider {

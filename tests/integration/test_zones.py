@@ -387,6 +387,10 @@ class ZoneTests(KWinTestCase):
         editor = wait_for(editor_window, timeout=20, message="editor window")
         self.assertEqual(editor["class"], "schmancyzones-editor")
         time.sleep(1.5)
+        # Hover the middle of the preview so the split-in-half buttons show.
+        g = rect(editor["geometry"])
+        self.input.move(g[0] + g[2] * 0.6, g[1] + g[3] * 0.5, steps=4)
+        time.sleep(0.5)
         self.session.screenshot("18-editor-in-kwin")
 
     def test_19_editor_reports_connection(self):

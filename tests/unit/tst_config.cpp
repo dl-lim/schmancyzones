@@ -122,6 +122,45 @@ private Q_SLOTS:
         QVERIFY(!settings.isExcluded(QStringLiteral("firefox")));
     }
 
+    void migratesOldDefaultColours()
+    {
+        // A version 1 file as the first release wrote it, with one colour customised.
+        QJsonObject settings = Settings().toJson();
+        settings[QStringLiteral("zoneColor")] = QStringLiteral("#aacdff");
+        settings[QStringLiteral("zoneBorderColor")] = QStringLiteral("#FFFFFF");
+        settings[QStringLiteral("zoneHighlightColor")] = QStringLiteral("#123456"); // user's choice
+        settings[QStringLiteral("zoneNumberColor")] = QStringLiteral("#000000");
+        settings[QStringLiteral("zoneHighlightOpacity")] = 50;
+        QJsonObject object = Config::defaults().toJson();
+        object[QStringLiteral("version")] = 1;
+        object[QStringLiteral("settings")] = settings;
+
+        const Config config = Config::fromJson(QJsonDocument::fromJson(QJsonDocument(object).toJson()).object());
+        const Settings defaults;
+        QCOMPARE(config.settings.zoneColor, defaults.zoneColor);
+        QCOMPARE(config.settings.zoneBorderColor, defaults.zoneBorderColor);
+        QCOMPARE(config.settings.zoneNumberColor, defaults.zoneNumberColor);
+        QCOMPARE(config.settings.zoneHighlightOpacity, defaults.zoneHighlightOpacity);
+        QCOMPARE(config.settings.zoneHighlightColor, QColor(QStringLiteral("#123456")));
+
+        // Version 2 files are taken as written, even if they hold the old values.
+        object[QStringLiteral("version")] = 2;
+        const Config current = Config::fromJson(object);
+        QCOMPARE(current.settings.zoneColor, QColor(QStringLiteral("#AACDFF")));
+    }
+
+    void accentColours()
+    {
+        Settings settings;
+        const QColor accent(108, 83, 166);
+        QCOMPARE(settings.withAccent(accent).zoneHighlightColor, settings.zoneHighlightColor); // off by default
+        settings.useAccentColour = true;
+        const Settings themed = settings.withAccent(accent);
+        QCOMPARE(themed.zoneHighlightColor, accent);
+        QVERIFY(themed.zoneColor.lightness() > accent.lightness());
+        QCOMPARE(settings.withAccent(QColor()).zoneHighlightColor, settings.zoneHighlightColor); // no accent known
+    }
+
     void algorithmNames()
     {
         for (auto algorithm : {OverlapAlgorithm::Smallest, OverlapAlgorithm::Largest, OverlapAlgorithm::Positional, OverlapAlgorithm::ClosestCenter}) {

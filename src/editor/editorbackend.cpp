@@ -135,9 +135,13 @@ QVariantMap EditorBackend::current() const
     }
     QVariantList zones;
     const QList<QRectF> rects = previewRects();
+    const QSizeF screenSize = previewSize();
     for (int i = 0; i < rects.size(); ++i) {
         QVariantMap zone = rectToMap(rects[i]);
         zone.insert(QStringLiteral("index"), i);
+        // Size the window will get on the selected monitor, in (logical) pixels.
+        zone.insert(QStringLiteral("pixelWidth"), qRound(rects[i].width() * screenSize.width()));
+        zone.insert(QStringLiteral("pixelHeight"), qRound(rects[i].height() * screenSize.height()));
         zones.append(zone);
     }
 
@@ -197,7 +201,10 @@ QVariantMap EditorBackend::current() const
 
     QVariantList canvasZones;
     for (const SZ::CanvasZone &zone : layout->zones) {
-        canvasZones.append(rectToMap(QRectF(zone.x, zone.y, zone.width, zone.height)));
+        QVariantMap map = rectToMap(QRectF(zone.x, zone.y, zone.width, zone.height));
+        map.insert(QStringLiteral("pixelWidth"), qRound(zone.width * screenSize.width()));
+        map.insert(QStringLiteral("pixelHeight"), qRound(zone.height * screenSize.height()));
+        canvasZones.append(map);
     }
 
     return {
@@ -412,6 +419,17 @@ bool EditorBackend::splitZone(int zone, bool verticalLine, double x, double y)
     }
     notifyLayoutChanged();
     return true;
+}
+
+bool EditorBackend::splitZoneHalf(int zone, bool verticalLine)
+{
+    const QList<QRectF> rects = previewRects();
+    if (zone < 0 || zone >= rects.size()) {
+        return false;
+    }
+    // The zone's centre maps to the middle of its span.
+    const QPointF centre = rects[zone].center();
+    return splitZone(zone, verticalLine, centre.x(), centre.y());
 }
 
 bool EditorBackend::mergeZones(const QVariantList &zones)
@@ -631,6 +649,24 @@ void EditorBackend::setSetting(const QString &key, const QVariant &value)
     if (spanChanged) {
         refreshScreens();
     }
+}
+
+void EditorBackend::resetAppearance()
+{
+    const SZ::Settings defaults;
+    SZ::Settings updated = m_config.settings;
+    updated.zoneColor = defaults.zoneColor;
+    updated.zoneBorderColor = defaults.zoneBorderColor;
+    updated.zoneHighlightColor = defaults.zoneHighlightColor;
+    updated.zoneNumberColor = defaults.zoneNumberColor;
+    updated.zoneHighlightOpacity = defaults.zoneHighlightOpacity;
+    updated.useAccentColour = false;
+    if (updated == m_config.settings) {
+        return;
+    }
+    m_config.settings = updated;
+    markDirty();
+    Q_EMIT settingsChanged();
 }
 
 bool EditorBackend::save()

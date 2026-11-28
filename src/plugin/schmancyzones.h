@@ -121,6 +121,8 @@ private:
     void setDragActive(bool active);
     void endDrag();
     void updateOverlay();
+    /// Settings with zone colours resolved (Plasma accent colour when enabled).
+    SZ::Settings appearance() const;
 
     QString outputKey(KWin::LogicalOutput *output) const;
     KWin::LogicalOutput *outputForKey(const QString &key) const;

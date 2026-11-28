@@ -38,17 +38,20 @@ struct Settings {
     bool flashZonesOnQuickSwitch = true;
     bool windowSwitching = true; // cycle windows that share a zone
 
-    // Appearance
-    QColor zoneColor = QColor(QStringLiteral("#AACDFF"));
-    QColor zoneBorderColor = QColor(QStringLiteral("#FFFFFF"));
-    QColor zoneHighlightColor = QColor(QStringLiteral("#008CFF"));
-    QColor zoneNumberColor = QColor(QStringLiteral("#000000"));
-    int zoneHighlightOpacity = 50; // percent
+    // Appearance (default palette: EndeavourOS purple)
+    QColor zoneColor = QColor(QStringLiteral("#9B6FD4"));
+    QColor zoneBorderColor = QColor(QStringLiteral("#E2D4F7"));
+    QColor zoneHighlightColor = QColor(QStringLiteral("#7F3FBF"));
+    QColor zoneNumberColor = QColor(QStringLiteral("#FFFFFF"));
+    int zoneHighlightOpacity = 35; // percent; unselected zones use half of this
+    bool useAccentColour = false; // take zone colours from the Plasma colour scheme instead
     bool showZoneNumber = true;
     bool layoutNameLabel = true;
     int layoutNameLabelDuration = 1500; // ms
 
     bool isExcluded(const QString &windowClass) const;
+    /// These settings with the zone colours derived from @p accent when useAccentColour is on.
+    Settings withAccent(const QColor &accent) const;
 
     QJsonObject toJson() const;
     static Settings fromJson(const QJsonObject &object);
@@ -65,7 +68,8 @@ struct Assignment {
 };
 
 struct Config {
-    static constexpr int s_version = 1;
+    // 2: new default palette; version 1 files still holding the old default colours are migrated.
+    static constexpr int s_version = 2;
 
     Settings settings;
     QList<Layout> layouts;

@@ -158,7 +158,7 @@ Item {
                 wrapMode: Text.Wrap
                 opacity: 0.75
                 text: page.isGrid
-                    ? "Click a zone to split it with a vertical line; hold Shift to split horizontally. Drag from one zone to another to select them, then Merge. Drag the handles between zones to resize."
+                    ? "Hover a zone and use its buttons to split it in half, or click anywhere in a zone to split it there (Shift+click for a horizontal line). Drag from one zone to another to select them, then Merge. Drag the handles between zones to resize. Sizes are in pixels on the selected monitor."
                     : "Drag zones to move them and drag the corner handle to resize. Zones may overlap."
             }
 

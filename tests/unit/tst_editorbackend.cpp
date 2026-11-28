@@ -86,6 +86,37 @@ private Q_SLOTS:
         }
     }
 
+    void splitInHalfAndPixelSizes()
+    {
+        EditorBackend backend(path());
+        backend.newLayout(QStringLiteral("columns"), 1);
+        backend.setShowSpacing(false);
+        QVERIFY(backend.splitZoneHalf(0, true));
+        QVERIFY(backend.splitZoneHalf(1, false));
+        const QVariantList zones = backend.current().value(QStringLiteral("zones")).toList();
+        QCOMPARE(zones.size(), 3);
+        const QVariantMap screen = backend.screens().first().toMap();
+        const int width = screen.value(QStringLiteral("width")).toInt();
+        const int height = screen.value(QStringLiteral("height")).toInt();
+        // Left half, full height; right half split top and bottom.
+        QCOMPARE(zones[0].toMap().value(QStringLiteral("pixelWidth")).toInt(), qRound(width / 2.0));
+        QCOMPARE(zones[0].toMap().value(QStringLiteral("pixelHeight")).toInt(), height);
+        QCOMPARE(zones[1].toMap().value(QStringLiteral("pixelHeight")).toInt(), qRound(height / 2.0));
+        QCOMPARE(zones[2].toMap().value(QStringLiteral("pixelWidth")).toInt(), qRound(width / 2.0));
+        QVERIFY(!backend.splitZoneHalf(7, true));
+    }
+
+    void resetAppearance()
+    {
+        EditorBackend backend(path());
+        backend.setSetting(QStringLiteral("zoneColor"), QStringLiteral("#112233"));
+        backend.setSetting(QStringLiteral("useAccentColour"), true);
+        backend.resetAppearance();
+        const Settings defaults;
+        QCOMPARE(backend.config().settings.zoneColor, defaults.zoneColor);
+        QVERIFY(!backend.config().settings.useAccentColour);
+    }
+
     void moveDividerFromPreview()
     {
         EditorBackend backend(path());
