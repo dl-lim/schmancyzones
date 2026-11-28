@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = kwin
+
+[Action]
+Description = Checking whether SchmancyZones needs a rebuild for the new KWin...
+When = PostTransaction
+Exec = /bin/sh -c 'built=$(cat /usr/share/schmancyzones/built-against-kwin 2>/dev/null); now=$(pacman -Q kwin | cut -d" " -f2); if [ "$built" != "$now" ]; then echo "SchmancyZones was built for kwin $built but kwin $now is installed. KWin will not load it until you rebuild and reinstall the package (see the SchmancyZones README)."; fi'

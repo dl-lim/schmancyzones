@@ -1,0 +1,21 @@
+_activate() {
+    cat <<'EOF'
+==> SchmancyZones is installed. To start it in the running session without logging out:
+      qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
+    (or log out and back in). Hold Shift while dragging a window to show zones.
+    Edit layouts and settings with "SchmancyZones" in the application menu, or Meta+Shift+E.
+EOF
+}
+
+post_install() {
+    _activate
+}
+
+post_upgrade() {
+    cat <<'EOF'
+==> SchmancyZones upgraded. Reload it in the running session with:
+      qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
+      qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
+    (or log out and back in).
+EOF
+}

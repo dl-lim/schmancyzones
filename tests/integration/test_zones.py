@@ -55,13 +55,19 @@ def union(*rects):
     return (left, top, right - left, bottom - top)
 
 
-class ZoneTests(unittest.TestCase):
+class KWinTestCase(unittest.TestCase):
+    """One headless KWin per test class, with a single test window."""
+
     session: KWinSession
     input: FakeInput
+    outputs = 1
+    artifacts = ARTIFACTS
 
     @classmethod
     def setUpClass(cls):
-        cls.session = KWinSession(ARTIFACTS)
+        if cls is KWinTestCase:
+            raise unittest.SkipTest("base class")
+        cls.session = KWinSession(cls.artifacts, outputs=cls.outputs)
         cls.session.start()
         cls.input = FakeInput()
         cls.default_config = cls.session.read_config()
@@ -134,7 +140,9 @@ class ZoneTests(unittest.TestCase):
         self.input.key(KEY_LEFTSHIFT, False)
         return state
 
-    # -- tests -----------------------------------------------------------------
+
+class ZoneTests(KWinTestCase):
+    """Single 1600x1000 monitor."""
 
     def test_00_plugin_loaded(self):
         self.assertEqual(str(self.session.zones().version()), "0.1.0")
@@ -397,6 +405,58 @@ class ZoneTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(path.exists())
         self.assertNotIn("qrc:/editor", result.stderr, result.stderr)
+
+
+class MultiMonitorTests(KWinTestCase):
+    """Two 1600x1000 monitors side by side."""
+
+    outputs = 2
+    artifacts = ARTIFACTS / "multi-monitor"
+
+    def second_output(self) -> dict:
+        outputs = sorted(self.session.outputs(), key=lambda o: o["geometry"]["x"])
+        self.assertEqual(len(outputs), 2)
+        return outputs[1]
+
+    def test_00_two_outputs_side_by_side(self):
+        second = self.second_output()
+        self.assertEqual(rect(second["geometry"]), (WIDTH, 0, WIDTH, HEIGHT))
+        self.assertEqual(second["layout"], "priority-grid-3")
+
+    def test_01_zones_on_second_monitor(self):
+        state = self.shift_drag_to(WIDTH + 200, MID_Y, screenshot="01-second-monitor")
+        self.assertEqual(state["output"], self.second_output()["name"])
+        self.assertEqual(state["highlighted"], [0])
+        self.wait_geometry((WIDTH + 16, 16, 384, 968))
+        self.assertEqual(self.window()["zone"]["output"], self.second_output()["name"])
+
+    def test_02_per_monitor_layouts(self):
+        second = self.second_output()["name"]
+        self.assertTrue(self.session.zones().setLayout(second, "", "columns-3"))
+        wait_for(lambda: self.second_output()["layout"] == "columns-3", message="second monitor layout")
+        self.assertEqual(sorted(self.session.outputs(), key=lambda o: o["geometry"]["x"])[0]["layout"], "priority-grid-3")
+        self.shift_drag_to(WIDTH + 1400, MID_Y)
+        self.wait_geometry((WIDTH + 1072, 16, 512, 968))
+
+    def test_03_keyboard_continues_onto_next_monitor(self):
+        config = copy.deepcopy(self.default_config)
+        config["settings"]["moveWindowAcrossMonitors"] = True
+        self.session.write_config(config)
+        time.sleep(0.6)
+        self.shift_drag_to(1400, MID_Y)  # zone 2 (right) of the first monitor
+        self.wait_geometry(ZONE[2])
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_RIGHT)
+        self.wait_geometry((WIDTH + 16, 16, 384, 968))  # zone 0 of the second monitor
+
+    def test_04_zones_span_all_monitors(self):
+        config = copy.deepcopy(self.default_config)
+        config["settings"]["spanZonesAcrossMonitors"] = True
+        self.session.write_config(config)
+        wait_for(lambda: self.session.outputs()[0]["key"] == "*", message="span mode")
+        # One priority grid over 3200 px: usable 3200 - 64 = 3136 -> 784 / 1568 / 784.
+        state = self.shift_drag_to(WIDTH, MID_Y, screenshot="04-span-monitors")
+        self.assertEqual(state["highlighted"], [1])
+        self.wait_geometry((816, 16, 1568, 968))
 
 
 if __name__ == "__main__":

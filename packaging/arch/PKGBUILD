@@ -1,0 +1,34 @@
+# Builds from a source tarball created by build-in-container.sh (git archive of
+# the checkout). KWin plugins are tied to the KWin release they were built
+# against, so rebuild this package whenever kwin is upgraded; a pacman hook
+# reminds you.
+pkgname=schmancyzones
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="FancyZones-style window zones for KDE Plasma: KWin plugin and layout editor"
+arch=(x86_64)
+url="https://github.com/dl-lim/schmancyzones"
+license=(GPL-2.0-or-later)
+depends=(kwin kglobalaccel kcoreaddons qt6-base qt6-declarative)
+makedepends=(cmake ninja extra-cmake-modules vulkan-headers)
+install=schmancyzones.install
+source=("$pkgname-$pkgver.tar.gz"
+        "schmancyzones-kwin.hook")
+sha256sums=('SKIP'
+            'SKIP')
+
+build() {
+    cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_TESTING=OFF
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 schmancyzones-kwin.hook "$pkgdir/usr/share/libalpm/hooks/schmancyzones-kwin.hook"
+    # Record the KWin release this build matches, for the upgrade hook.
+    install -dm755 "$pkgdir/usr/share/schmancyzones"
+    pacman -Q kwin | awk '{print $2}' > "$pkgdir/usr/share/schmancyzones/built-against-kwin"
+}

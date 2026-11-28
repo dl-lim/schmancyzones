@@ -34,3 +34,13 @@ services:
   package:
     extends: dev
     command: bash packaging/arch/build-in-container.sh
+
+  # Install the package from ./dist into a clean container and run the
+  # integration tests against it.
+  package-test:
+    extends: integration
+    user: "0:0"
+    environment:
+      HOST_UID: "${UID:-1000}"
+      HOST_GID: "${GID:-1000}"
+      SZ_TEST_PACKAGE: /src/dist/schmancyzones-0.1.0-1-x86_64.pkg.tar.zst
