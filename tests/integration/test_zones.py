@@ -1,0 +1,372 @@
+"""End-to-end tests: real KWin, real input events, real client windows."""
+
+from __future__ import annotations
+
+import copy
+import sys
+import time
+import unittest
+from pathlib import Path
+
+from harness import (
+    BTN_LEFT,
+    BTN_MIDDLE,
+    BTN_RIGHT,
+    HEIGHT,
+    KEY_DIGITS,
+    KEY_ESC,
+    KEY_LEFTALT,
+    KEY_LEFTCTRL,
+    KEY_LEFTMETA,
+    KEY_LEFTSHIFT,
+    KEY_PAGEDOWN,
+    KEY_RIGHT,
+    WIDTH,
+    FakeInput,
+    KWinSession,
+    wait_for,
+)
+
+ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
+
+# Default layout "Priority Grid (3)": columns 1:2:1, 16 px spacing, on a 1600x1000 work area.
+# Usable width 1600 - 4 * 16 = 1536 -> 384 / 768 / 384; height 1000 - 2 * 16 = 968.
+ZONE = [
+    (16, 16, 384, 968),
+    (416, 16, 768, 968),
+    (1200, 16, 384, 968),
+]
+BOUNDARY_0_1 = 408  # middle of the gap between zones 0 and 1
+MID_Y = 500
+
+
+def rect(geometry: dict) -> tuple:
+    return tuple(round(geometry[k]) for k in ("x", "y", "width", "height"))
+
+
+def union(*rects):
+    left = min(r[0] for r in rects)
+    top = min(r[1] for r in rects)
+    right = max(r[0] + r[2] for r in rects)
+    bottom = max(r[1] + r[3] for r in rects)
+    return (left, top, right - left, bottom - top)
+
+
+class ZoneTests(unittest.TestCase):
+    session: KWinSession
+    input: FakeInput
+
+    @classmethod
+    def setUpClass(cls):
+        cls.session = KWinSession(ARTIFACTS)
+        cls.session.start()
+        cls.input = FakeInput()
+        cls.default_config = cls.session.read_config()
+        cls.window_caption = "zone-test"
+        cls.session.open_window(cls.window_caption)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.input.close()
+        cls.session.stop()
+
+    def setUp(self):
+        # Every test starts from the default configuration with the test window free and active.
+        if self.session.read_config() != self.default_config:
+            self.session.write_config(self.default_config)
+            wait_for(lambda: self.session.outputs()[0]["layout"] == "priority-grid-3", message="default layout")
+        window = self.window()
+        if "zone" in window:
+            self.free_window()
+
+    # -- helpers ---------------------------------------------------------------
+
+    def window(self, caption=None) -> dict:
+        return self.session.window(caption or self.window_caption)
+
+    def geometry(self, caption=None) -> tuple:
+        return rect(self.window(caption)["geometry"])
+
+    def wait_geometry(self, expected: tuple, caption=None, timeout=5.0):
+        def matches():
+            current = self.geometry(caption)
+            return all(abs(a - b) <= 1 for a, b in zip(current, expected))
+
+        try:
+            wait_for(matches, timeout=timeout, message=f"geometry {expected}")
+        except TimeoutError:
+            self.fail(f"window geometry {self.geometry(caption)} != expected {expected}")
+
+    def begin_drag(self, caption=None):
+        """Meta + left button on the window starts KWin's interactive move."""
+        g = self.geometry(caption)
+        start = (g[0] + g[2] / 2, g[1] + g[3] / 2)
+        self.input.move(*start)
+        self.input.key(KEY_LEFTMETA, True)
+        self.input.button(BTN_LEFT, True)
+        self.input.key(KEY_LEFTMETA, False)
+        self.input.move(start[0] + 15, start[1] + 15, steps=3)
+        wait_for(lambda: self.session.drag_state()["dragging"], message="drag to start")
+
+    def end_drag(self):
+        self.input.button(BTN_LEFT, False)
+        wait_for(lambda: not self.session.drag_state()["dragging"], message="drag to end")
+        time.sleep(0.2)
+
+    def free_window(self):
+        """Drag the window out of any zone and into the middle of the screen without Shift."""
+        self.begin_drag()
+        self.input.move(WIDTH / 2, HEIGHT / 2, steps=6)
+        self.end_drag()
+        wait_for(lambda: "zone" not in self.window(), message="window to be free")
+
+    def shift_drag_to(self, x, y, screenshot=None):
+        self.begin_drag()
+        self.input.key(KEY_LEFTSHIFT, True)
+        self.input.move(x, y, steps=10)
+        state = self.session.drag_state()
+        if screenshot:
+            self.session.screenshot(screenshot)
+        self.end_drag()
+        self.input.key(KEY_LEFTSHIFT, False)
+        return state
+
+    # -- tests -----------------------------------------------------------------
+
+    def test_00_plugin_loaded(self):
+        self.assertEqual(str(self.session.zones().version()), "0.1.0")
+        outputs = self.session.outputs()
+        self.assertEqual(len(outputs), 1)
+        self.assertEqual(outputs[0]["layout"], "priority-grid-3")
+        self.assertEqual(rect(outputs[0]["workArea"]), (0, 0, WIDTH, HEIGHT))
+        self.assertTrue(self.session.config_path.exists(), "plugin writes a starter config")
+
+    def test_01_plain_drag_does_not_snap(self):
+        before = self.geometry()
+        self.begin_drag()
+        self.input.move(300, 300, steps=8)
+        state = self.session.drag_state()
+        self.assertFalse(state["active"])
+        self.assertFalse(state["overlayVisible"])
+        self.end_drag()
+        after = self.geometry()
+        self.assertEqual(after[2:], before[2:], "size unchanged")
+        self.assertNotIn("zone", self.window())
+
+    def test_02_shift_drag_into_zone(self):
+        state = self.shift_drag_to(200, MID_Y, screenshot="02-shift-drag-zone-0")
+        self.assertTrue(state["active"])
+        self.assertTrue(state["overlayVisible"])
+        self.assertEqual(state["highlighted"], [0])
+        self.assertFalse(state["electricBorderMaximize"], "edge maximise is suspended while zones are shown")
+        self.wait_geometry(ZONE[0])
+        self.assertEqual(self.window()["zone"]["zones"], [0])
+        self.assertTrue(self.session.drag_state()["electricBorderMaximize"], "edge maximise restored after the drop")
+        self.assertAlmostEqual(self.window()["opacity"], 1.0, places=2)
+
+    def test_03_dragged_window_is_transparent(self):
+        self.begin_drag()
+        self.input.key(KEY_LEFTSHIFT, True)
+        self.input.move(800, MID_Y, steps=6)
+        self.assertLess(self.window()["opacity"], 0.9)
+        self.input.key(KEY_LEFTSHIFT, False)
+        self.input.move(810, MID_Y)
+        self.assertAlmostEqual(self.window()["opacity"], 1.0, places=2, msg="opacity back once Shift is released")
+        self.end_drag()
+
+    def test_04_boundary_spans_two_zones(self):
+        state = self.shift_drag_to(BOUNDARY_0_1, MID_Y, screenshot="04-boundary-spans-zones-0-1")
+        self.assertEqual(state["highlighted"], [0, 1])
+        self.wait_geometry(union(ZONE[0], ZONE[1]))
+        self.assertEqual(self.window()["zone"]["zones"], [0, 1])
+
+    def test_05_just_inside_boundary_still_spans(self):
+        # Zone 0 ends at 400 and zone 1 starts at 416. x = 418 is inside zone 1 but
+        # 18 px from zone 0, within the 20 px sensitivity radius: still spans.
+        state = self.shift_drag_to(418, MID_Y)
+        self.assertEqual(state["highlighted"], [0, 1])
+        self.wait_geometry(union(ZONE[0], ZONE[1]))
+        # 26 px from zone 0 is outside the radius: zone 1 only.
+        state = self.shift_drag_to(426, MID_Y)
+        self.assertEqual(state["highlighted"], [1])
+        self.wait_geometry(ZONE[1])
+
+    def test_06_away_from_boundary_is_one_zone(self):
+        state = self.shift_drag_to(BOUNDARY_0_1 + 60, MID_Y)
+        self.assertEqual(state["highlighted"], [1])
+        self.wait_geometry(ZONE[1])
+
+    def test_07_ctrl_selects_a_range(self):
+        self.begin_drag()
+        self.input.key(KEY_LEFTSHIFT, True)
+        self.input.move(200, MID_Y, steps=6)
+        self.input.key(KEY_LEFTCTRL, True)
+        self.input.move(1400, MID_Y, steps=10)
+        state = self.session.drag_state()
+        self.session.screenshot("07-ctrl-range-0-2")
+        self.end_drag()
+        self.input.key(KEY_LEFTCTRL, False)
+        self.input.key(KEY_LEFTSHIFT, False)
+        self.assertEqual(state["highlighted"], [0, 1, 2])
+        self.wait_geometry(union(*ZONE))
+
+    def test_08_middle_click_selects_a_range(self):
+        self.begin_drag()
+        self.input.key(KEY_LEFTSHIFT, True)
+        self.input.move(1400, MID_Y, steps=6)
+        self.input.button(BTN_MIDDLE, True)
+        self.input.button(BTN_MIDDLE, False)
+        self.input.move(800, MID_Y, steps=6)
+        state = self.session.drag_state()
+        self.assertTrue(state["dragging"], "middle click must not end the drag")
+        self.end_drag()
+        self.input.key(KEY_LEFTSHIFT, False)
+        self.assertEqual(state["highlighted"], [1, 2])
+        self.wait_geometry(union(ZONE[1], ZONE[2]))
+
+    def test_09_dragging_out_restores_size(self):
+        original = self.geometry()
+        self.shift_drag_to(800, MID_Y)
+        self.wait_geometry(ZONE[1])
+        self.begin_drag()
+        self.input.move(700, 400, steps=6)
+        self.end_drag()
+        self.assertEqual(self.geometry()[2:], original[2:])
+        self.assertNotIn("zone", self.window())
+
+    def test_10_escape_cancels(self):
+        self.shift_drag_to(200, MID_Y)
+        self.wait_geometry(ZONE[0])
+        self.begin_drag()
+        self.input.key(KEY_LEFTSHIFT, True)
+        self.input.move(1400, MID_Y, steps=6)
+        self.input.key(KEY_ESC, True)
+        self.input.key(KEY_ESC, False)
+        self.input.key(KEY_LEFTSHIFT, False)
+        self.input.button(BTN_LEFT, False)
+        time.sleep(0.3)
+        self.wait_geometry(ZONE[0])
+        self.assertEqual(self.window()["zone"]["zones"], [0], "zone kept after cancelling")
+
+    def test_11_right_click_toggles_zones(self):
+        config = copy.deepcopy(self.default_config)
+        config["settings"]["mouseSwitch"] = True
+        self.session.write_config(config)
+        wait_for(lambda: self.session.read_config()["settings"]["mouseSwitch"], message="config written")
+        time.sleep(0.5)
+        self.begin_drag()
+        self.input.move(200, MID_Y, steps=4)
+        self.assertFalse(self.session.drag_state()["active"])
+        self.input.button(BTN_RIGHT, True)
+        self.input.button(BTN_RIGHT, False)
+        self.input.move(210, MID_Y)
+        state = self.session.drag_state()
+        self.assertTrue(state["dragging"], "right click must not end the drag")
+        self.assertTrue(state["active"], "right click shows zones without Shift")
+        self.end_drag()
+        self.wait_geometry(ZONE[0])
+
+    def test_12_shift_at_top_edge_does_not_maximise(self):
+        # Baseline: without Shift, KWin's own edge maximise works in this session...
+        self.begin_drag()
+        self.input.move(800, 0, steps=10)
+        time.sleep(0.6)
+        self.end_drag()
+        self.wait_geometry((0, 0, WIDTH, HEIGHT))
+        self.free_window()
+        # ...but with zones shown it must stay out of the way.
+        self.begin_drag()
+        self.input.key(KEY_LEFTSHIFT, True)
+        self.input.move(800, 0, steps=10)
+        time.sleep(0.6)  # longer than KWin's edge-maximise delay
+        self.end_drag()
+        self.input.key(KEY_LEFTSHIFT, False)
+        self.assertNotEqual(self.geometry(), (0, 0, WIDTH, HEIGHT), "KWin edge maximise must not fire while zones are shown")
+
+    def test_13_keyboard_move_and_extend(self):
+        self.shift_drag_to(200, MID_Y)
+        self.wait_geometry(ZONE[0])
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_RIGHT)
+        self.wait_geometry(ZONE[1])
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_LEFTSHIFT, KEY_RIGHT)
+        self.wait_geometry(union(ZONE[1], ZONE[2]))
+        self.assertEqual(self.window()["zone"]["zones"], [1, 2])
+
+    def test_14_quick_layout_switch(self):
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_DIGITS[2])
+        wait_for(lambda: self.session.outputs()[0]["layout"] == "columns-3", message="columns layout active")
+        self.assertTrue(self.session.drag_state()["overlayVisible"], "zones flash after switching")
+        assignments = self.session.read_config()["assignments"]
+        self.assertTrue(any(a["layout"] == "columns-3" for a in assignments), assignments)
+        # Columns (3): (1600 - 64) / 3 = 512 wide each.
+        self.shift_drag_to(1400, MID_Y)
+        self.wait_geometry((1072, 16, 512, 968))
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_DIGITS[1])
+        wait_for(lambda: self.session.outputs()[0]["layout"] == "priority-grid-3", message="default layout back")
+
+    def test_15_custom_grid_from_config(self):
+        config = copy.deepcopy(self.default_config)
+        config["layouts"].append(
+            {
+                "id": "custom-2x2",
+                "name": "Custom 2x2",
+                "type": "grid",
+                "rows": [1, 1],
+                "columns": [3, 1],
+                "cells": [[0, 1], [2, 1]],
+                "spacing": 0,
+                "showSpacing": False,
+                "sensitivityRadius": 0,
+            }
+        )
+        output = self.session.outputs()[0]["name"]
+        config["assignments"] = [{"output": output, "desktop": "", "layout": "custom-2x2"}]
+        self.session.write_config(config)
+        wait_for(lambda: self.session.outputs()[0]["layout"] == "custom-2x2", message="custom layout loaded")
+
+        self.shift_drag_to(300, 800)  # bottom-left cell
+        self.wait_geometry((0, 500, 1200, 500))
+        # Zero radius: the shared edge does not span.
+        state = self.shift_drag_to(1199, 200)
+        self.assertEqual(state["highlighted"], [0])
+        self.wait_geometry((0, 0, 1200, 500))
+        # The merged right column is one zone.
+        self.shift_drag_to(1400, 900)
+        self.wait_geometry((1200, 0, 400, 1000))
+
+    def test_16_excluded_apps_are_ignored(self):
+        window_class = self.window()["class"]
+        config = copy.deepcopy(self.default_config)
+        config["settings"]["excludedApps"] = [window_class]
+        self.session.write_config(config)
+        time.sleep(0.6)
+        g = self.geometry()
+        self.input.move(g[0] + g[2] / 2, g[1] + g[3] / 2)
+        self.input.key(KEY_LEFTMETA, True)
+        self.input.button(BTN_LEFT, True)
+        self.input.key(KEY_LEFTMETA, False)
+        self.input.key(KEY_LEFTSHIFT, True)
+        self.input.move(200, MID_Y, steps=4)
+        self.assertFalse(self.session.drag_state()["dragging"], "excluded window is not managed")
+        self.input.button(BTN_LEFT, False)
+        self.input.key(KEY_LEFTSHIFT, False)
+        time.sleep(0.2)
+        self.assertNotIn("zone", self.window())
+
+    def test_17_cycle_windows_in_zone(self):
+        other = "zone-test-2"
+        self.session.open_window(other, 420, 300)
+        first = self.window()["id"]
+        second = self.window(other)["id"]
+        self.assertTrue(self.session.zones().moveWindowToZones(first, "0"))
+        self.assertTrue(self.session.zones().moveWindowToZones(second, "0"))
+        self.wait_geometry(ZONE[0])
+        self.wait_geometry(ZONE[0], caption=other)
+        self.assertTrue(self.window(other)["active"])
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_PAGEDOWN)
+        wait_for(lambda: self.window()["active"], message="first window activated")
+
+
+if __name__ == "__main__":
+    result = unittest.main(exit=False, verbosity=2).result
+    sys.exit(0 if result.wasSuccessful() else 1)

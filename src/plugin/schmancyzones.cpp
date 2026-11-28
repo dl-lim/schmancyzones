@@ -152,13 +152,11 @@ SchmancyZones::~SchmancyZones()
 
 void SchmancyZones::watchConfig()
 {
-    // QSaveFile replaces the file atomically, so watch the directory as well as the file.
+    // QSaveFile and editors replace the file atomically, so watch the directory as well as the file.
     const QString directory = QFileInfo(m_configPath).absolutePath();
     QDir().mkpath(directory);
-    if (!m_watcher.directories().contains(directory)) {
-        m_watcher.addPath(directory);
-    }
-    if (QFile::exists(m_configPath) && !m_watcher.files().contains(m_configPath)) {
+    m_watcher.addPath(directory);
+    if (QFile::exists(m_configPath)) {
         m_watcher.addPath(m_configPath);
     }
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
@@ -166,10 +164,10 @@ void SchmancyZones::watchConfig()
             m_watcher.addPath(m_configPath);
         }
         m_reloadTimer.start();
-    }, Qt::UniqueConnection);
+    });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] {
         m_reloadTimer.start();
-    }, Qt::UniqueConnection);
+    });
 }
 
 void SchmancyZones::reloadConfig()
@@ -643,7 +641,11 @@ void SchmancyZones::updateOverlay()
         m_overlay->hide();
         return;
     }
-    m_overlay->show(overlayScreens(m_config.settings.showZonesOnAllMonitors), m_config.settings);
+    QList<OverlayScreen> screens = overlayScreens(m_config.settings.showZonesOnAllMonitors);
+    for (OverlayScreen &screen : screens) {
+        screen.label.clear(); // the layout name is only shown when switching layouts
+    }
+    m_overlay->show(screens, m_config.settings);
 }
 
 void SchmancyZones::handleWorkAreaChanged()

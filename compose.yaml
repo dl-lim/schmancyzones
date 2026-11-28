@@ -20,8 +20,14 @@ services:
       && ctest --test-dir build-docker --output-on-failure"
 
   # Install the build into the container and drive a headless KWin with fake input.
+  # KWin 6.8 composites with OpenGL only; without a GPU it uses Mesa llvmpipe
+  # through /dev/udmabuf, so pass that device in (group kvm on Arch hosts).
   integration:
     extends: dev
+    devices:
+      - /dev/udmabuf:/dev/udmabuf
+    group_add:
+      - "${UDMABUF_GID:-992}"
     command: bash tests/integration/run.sh
 
   # Build the Arch package from the working tree into ./dist.

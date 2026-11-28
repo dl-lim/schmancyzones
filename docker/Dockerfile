@@ -8,8 +8,12 @@ RUN pacman -Syu --noconfirm --needed \
         kwin kglobalaccel kconfig kcoreaddons ki18n kwindowsystem \
         plasma-wayland-protocols wayland vulkan-headers \
         python python-pywayland python-dbus \
-        dbus xorg-xwayland mesa ttf-dejavu \
+        dbus xorg-xwayland mesa ttf-dejavu gdb \
     && pacman -Scc --noconfirm
+
+# kwin_wayland carries cap_sys_nice, which Docker's default capability set does
+# not allow, so exec fails with EPERM. The headless test compositor does not need it.
+RUN setcap -r /usr/bin/kwin_wayland
 
 # makepkg refuses to run as root.
 RUN useradd -m builder && echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
