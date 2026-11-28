@@ -31,19 +31,34 @@ Window {
             width: modelData.width
             height: modelData.height
             radius: 2
+            // Same look as the editor's preview. At the default opacity (35%) unselected
+            // zones are 30% opaque and the zones under the cursor 75%.
             color: highlighted
-                ? Qt.rgba(root.highlightColor.r, root.highlightColor.g, root.highlightColor.b, root.highlightOpacity)
-                : Qt.rgba(root.zoneColor.r, root.zoneColor.g, root.zoneColor.b, root.highlightOpacity * 0.5)
-            border.color: Qt.rgba(root.borderColor.r, root.borderColor.g, root.borderColor.b, 0.35)
+                ? Qt.rgba(root.highlightColor.r, root.highlightColor.g, root.highlightColor.b, Math.min(0.9, root.highlightOpacity * 2.15))
+                : Qt.rgba(root.zoneColor.r, root.zoneColor.g, root.zoneColor.b, root.highlightOpacity * 0.86)
+            border.color: Qt.rgba(root.borderColor.r, root.borderColor.g, root.borderColor.b, highlighted ? 1 : 0.85)
             border.width: 1
 
-            Text {
+            Column {
                 anchors.centerIn: parent
                 visible: root.showNumbers
-                text: modelData.index + 1
-                color: root.numberColor
-                font.pixelSize: Math.max(12, Math.min(parent.width, parent.height) / 6)
-                font.bold: true
+                spacing: 2
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: modelData.index + 1
+                    color: root.numberColor
+                    font.pixelSize: Math.max(12, Math.min(modelData.width, modelData.height) / 6)
+                    font.bold: true
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: modelData.width > 140 && modelData.height > 100
+                    text: Math.round(modelData.width) + " × " + Math.round(modelData.height)
+                    color: root.numberColor
+                    opacity: 0.85
+                    font.pixelSize: Math.max(12, Math.min(18, modelData.width / 14))
+                }
             }
         }
     }

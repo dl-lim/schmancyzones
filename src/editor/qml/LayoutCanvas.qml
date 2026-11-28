@@ -79,7 +79,7 @@ Item {
             height: modelData.height * canvas.height
             radius: 2
             color: selected ? canvas.withAlpha(canvas.accentColour, 0.75) : canvas.withAlpha(canvas.fillColour, canvas.hoverZone === modelData.index ? 0.45 : 0.3)
-            border.color: canvas.withAlpha(canvas.edgeColour, canvas.hoverZone === modelData.index ? 0.7 : 0.35)
+            border.color: canvas.withAlpha(canvas.edgeColour, canvas.hoverZone === modelData.index ? 1 : 0.85)
             border.width: 1
 
             ZoneLabel {
@@ -299,7 +299,7 @@ Item {
             z: selected ? 10 : index
             radius: 2
             color: selected ? canvas.withAlpha(canvas.accentColour, 0.7) : canvas.withAlpha(canvas.fillColour, 0.35)
-            border.color: canvas.withAlpha(canvas.edgeColour, selected ? 0.7 : 0.35)
+            border.color: canvas.withAlpha(canvas.edgeColour, selected ? 1 : 0.85)
             border.width: 1
 
             function commit() {
