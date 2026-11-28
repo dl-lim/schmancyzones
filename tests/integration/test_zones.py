@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import subprocess
 import sys
 import time
 import unittest
@@ -14,6 +15,7 @@ from harness import (
     BTN_RIGHT,
     HEIGHT,
     KEY_DIGITS,
+    KEY_E,
     KEY_ESC,
     KEY_LEFTALT,
     KEY_LEFTCTRL,
@@ -21,6 +23,7 @@ from harness import (
     KEY_LEFTSHIFT,
     KEY_PAGEDOWN,
     KEY_RIGHT,
+    SOCKET,
     WIDTH,
     FakeInput,
     KWinSession,
@@ -365,6 +368,35 @@ class ZoneTests(unittest.TestCase):
         self.assertTrue(self.window(other)["active"])
         self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_PAGEDOWN)
         wait_for(lambda: self.window()["active"], message="first window activated")
+
+
+    def test_18_editor_opens_from_shortcut_and_sees_kwin(self):
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_E)
+
+        def editor_window():
+            return next((w for w in self.session.windows() if w["caption"].startswith("SchmancyZones")), None)
+
+        editor = wait_for(editor_window, timeout=20, message="editor window")
+        self.assertEqual(editor["class"], "schmancyzones-editor")
+        time.sleep(1.5)
+        self.session.screenshot("18-editor-in-kwin")
+
+    def test_19_editor_reports_connection(self):
+        # The editor's own render of itself, started inside the KWin session so it talks to the plugin.
+        path = ARTIFACTS / "19-editor-connected.png"
+        env = self.session.environment()
+        env.update({"WAYLAND_DISPLAY": SOCKET, "QT_QPA_PLATFORM": "wayland"})
+        env.pop("QT_PLUGIN_PATH")
+        result = subprocess.run(
+            ["schmancyzones-editor", "--config", str(self.session.config_path), "--screenshot", str(path)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(path.exists())
+        self.assertNotIn("qrc:/editor", result.stderr, result.stderr)
 
 
 if __name__ == "__main__":

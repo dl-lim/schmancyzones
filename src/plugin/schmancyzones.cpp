@@ -907,7 +907,13 @@ void SchmancyZones::flashZones()
 
 void SchmancyZones::launchEditor()
 {
-    QProcess::startDetached(QStringLiteral(SCHMANCYZONES_EDITOR_PATH), {});
+    QString editor = QStandardPaths::findExecutable(QStringLiteral("schmancyzones-editor"));
+    if (editor.isEmpty()) {
+        editor = QStringLiteral(SCHMANCYZONES_EDITOR_PATH);
+    }
+    if (!QProcess::startDetached(editor, {})) {
+        qCWarning(SZ_LOG) << "cannot start" << editor;
+    }
 }
 
 QJsonArray SchmancyZones::outputsInfo() const

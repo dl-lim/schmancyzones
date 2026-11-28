@@ -23,6 +23,7 @@ from fake_input import OrgKdeKwinFakeInput  # noqa: E402
 
 # linux/input-event-codes.h
 KEY_ESC = 1
+KEY_E = 18
 KEY_LEFTCTRL = 29
 KEY_LEFTSHIFT = 42
 KEY_LEFTALT = 56

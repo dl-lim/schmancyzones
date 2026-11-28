@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SchmancyZones
+GenericName=Window Zone Editor
+Comment=Design window zone layouts and change SchmancyZones settings
+Exec=schmancyzones-editor
+Icon=view-grid
+Categories=Qt;KDE;Settings;DesktopSettings;
+Keywords=zones;tiling;snap;layout;windows;fancyzones;
+StartupNotify=true
