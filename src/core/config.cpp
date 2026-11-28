@@ -154,7 +154,8 @@ Config Config::defaults()
 {
     Config config;
     config.layouts = Templates::defaults();
-    config.defaultLayout = Templates::priorityGrid(3).id;
+    config.defaultLayout = Templates::horizontal().id;
+    config.defaultPortraitLayout = Templates::vertical().id;
     for (int i = 0; i < config.layouts.size() && i < 9; ++i) {
         config.quickKeys.insert(i + 1, config.layouts[i].id);
     }
@@ -171,7 +172,7 @@ const Layout *Config::layout(const QString &id) const
     return nullptr;
 }
 
-const Layout *Config::layoutFor(const QString &output, const QString &desktop) const
+const Layout *Config::layoutFor(const QString &output, const QString &desktop, bool portrait) const
 {
     const Assignment *outputWide = nullptr;
     for (const Assignment &assignment : assignments) {
@@ -188,6 +189,11 @@ const Layout *Config::layoutFor(const QString &output, const QString &desktop) c
     }
     if (outputWide) {
         if (const Layout *found = layout(outputWide->layout)) {
+            return found;
+        }
+    }
+    if (portrait) {
+        if (const Layout *found = layout(defaultPortraitLayout)) {
             return found;
         }
     }
@@ -214,6 +220,7 @@ QJsonObject Config::toJson() const
     object[QStringLiteral("version")] = s_version;
     object[QStringLiteral("settings")] = settings.toJson();
     object[QStringLiteral("defaultLayout")] = defaultLayout;
+    object[QStringLiteral("defaultPortraitLayout")] = defaultPortraitLayout;
 
     QJsonArray layoutArray;
     for (const Layout &layout : layouts) {
@@ -319,8 +326,30 @@ Config Config::fromJson(const QJsonObject &object, QStringList *warnings)
     }
 
     config.defaultLayout = object.value(QStringLiteral("defaultLayout")).toString();
+    config.defaultPortraitLayout = object.value(QStringLiteral("defaultPortraitLayout")).toString();
+
+    if (version < 4) {
+        // Add the Horizontal and Vertical layouts, and make them the defaults unless the user
+        // had chosen a default other than the old built-in one.
+        const Layout added[] = {Templates::horizontal(), Templates::vertical()};
+        for (int i = 0; i < 2; ++i) {
+            if (!config.layout(added[i].id)) {
+                config.layouts.insert(std::min(i, int(config.layouts.size())), added[i]);
+            }
+        }
+        if (config.defaultLayout.isEmpty() || config.defaultLayout == QLatin1String("priority-grid-3")) {
+            config.defaultLayout = Templates::horizontal().id;
+        }
+        if (config.defaultPortraitLayout.isEmpty()) {
+            config.defaultPortraitLayout = Templates::vertical().id;
+        }
+    }
+
     if (!config.layout(config.defaultLayout)) {
         config.defaultLayout = config.layouts.first().id;
+    }
+    if (!config.layout(config.defaultPortraitLayout)) {
+        config.defaultPortraitLayout = config.layout(Templates::vertical().id) ? Templates::vertical().id : config.defaultLayout;
     }
     return config;
 }

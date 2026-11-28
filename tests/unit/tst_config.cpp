@@ -19,11 +19,55 @@ private Q_SLOTS:
     {
         const Config config = Config::defaults();
         QVERIFY(!config.layouts.isEmpty());
-        QCOMPARE(config.defaultLayout, QStringLiteral("priority-grid-3"));
+        QCOMPARE(config.defaultLayout, QStringLiteral("grid-2x3"));
+        QCOMPARE(config.defaultPortraitLayout, QStringLiteral("grid-3x2"));
         const Layout *layout = config.layoutFor(QStringLiteral("DP-1"), QStringLiteral("desk"));
         QVERIFY(layout);
         QCOMPARE(layout->id, config.defaultLayout);
         QCOMPARE(config.quickKeys.value(1), config.layouts.first().id);
+    }
+
+    void defaultFollowsOrientation()
+    {
+        Config config = Config::defaults();
+        const Layout *landscape = config.layoutFor(QStringLiteral("DP-1"), QString(), false);
+        const Layout *portrait = config.layoutFor(QStringLiteral("DP-2"), QString(), true);
+        QCOMPARE(landscape->rows.size(), 2);
+        QCOMPARE(landscape->columns.size(), 3);
+        QCOMPARE(portrait->rows.size(), 3);
+        QCOMPARE(portrait->columns.size(), 2);
+        // An assignment wins over either default.
+        config.assign(QStringLiteral("DP-2"), QString(), QStringLiteral("columns-3"));
+        QCOMPARE(config.layoutFor(QStringLiteral("DP-2"), QString(), true)->id, QStringLiteral("columns-3"));
+        QCOMPARE(config.layoutFor(QStringLiteral("DP-1"), QString(), true)->id, QStringLiteral("grid-3x2"));
+    }
+
+    void addsDefaultLayoutsToOlderFiles()
+    {
+        // A version 3 file from before the Horizontal/Vertical layouts, on the old default.
+        QJsonObject object = Config::defaults().toJson();
+        QJsonArray layouts;
+        for (const Layout &layout : Config::defaults().layouts) {
+            if (layout.id != QLatin1String("grid-2x3") && layout.id != QLatin1String("grid-3x2")) {
+                layouts.append(layout.toJson());
+            }
+        }
+        object[QStringLiteral("version")] = 3;
+        object[QStringLiteral("layouts")] = layouts;
+        object[QStringLiteral("defaultLayout")] = QStringLiteral("priority-grid-3");
+        object.remove(QStringLiteral("defaultPortraitLayout"));
+
+        Config config = Config::fromJson(object);
+        QCOMPARE(config.layouts.at(0).id, QStringLiteral("grid-2x3"));
+        QCOMPARE(config.layouts.at(1).id, QStringLiteral("grid-3x2"));
+        QCOMPARE(config.defaultLayout, QStringLiteral("grid-2x3"));
+        QCOMPARE(config.defaultPortraitLayout, QStringLiteral("grid-3x2"));
+
+        // A default the user chose themselves is kept.
+        object[QStringLiteral("defaultLayout")] = QStringLiteral("columns-3");
+        config = Config::fromJson(object);
+        QCOMPARE(config.defaultLayout, QStringLiteral("columns-3"));
+        QCOMPARE(config.defaultPortraitLayout, QStringLiteral("grid-3x2"));
     }
 
     void assignmentPrecedence()
@@ -34,7 +78,7 @@ private Q_SLOTS:
 
         QCOMPARE(config.layoutFor(QStringLiteral("DP-2"), QStringLiteral("desk-1"))->id, QStringLiteral("columns-3"));
         QCOMPARE(config.layoutFor(QStringLiteral("DP-2"), QStringLiteral("desk-2"))->id, QStringLiteral("rows-3"));
-        QCOMPARE(config.layoutFor(QStringLiteral("HDMI-A-1"), QStringLiteral("desk-2"))->id, QStringLiteral("priority-grid-3"));
+        QCOMPARE(config.layoutFor(QStringLiteral("HDMI-A-1"), QStringLiteral("desk-2"))->id, QStringLiteral("grid-2x3"));
 
         // Re-assigning replaces rather than duplicating.
         config.assign(QStringLiteral("DP-2"), QStringLiteral("desk-2"), QStringLiteral("grid-4"));
@@ -103,6 +147,7 @@ private Q_SLOTS:
             {QStringLiteral("assignments"), QJsonArray{QJsonObject{{QStringLiteral("output"), QStringLiteral("DP-1")}, {QStringLiteral("layout"), QStringLiteral("missing")}}}},
             {QStringLiteral("quickKeys"), QJsonObject{{QStringLiteral("1"), QStringLiteral("columns-2")}, {QStringLiteral("2"), QStringLiteral("missing")}, {QStringLiteral("42"), QStringLiteral("columns-2")}}},
             {QStringLiteral("defaultLayout"), QStringLiteral("missing")},
+            {QStringLiteral("version"), Config::s_version}, // no migrations: test the validation alone
         };
         QStringList warnings;
         const Config config = Config::fromJson(object, &warnings);

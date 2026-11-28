@@ -282,7 +282,9 @@ QRectF SchmancyZones::workArea(const QString &outputKey) const
 
 const SZ::Layout *SchmancyZones::layoutFor(const QString &outputKey, const QString &desktop) const
 {
-    return m_config.layoutFor(outputKey, desktop);
+    // Monitors taller than wide use the portrait default when nothing is assigned.
+    const QRectF area = workArea(outputKey);
+    return m_config.layoutFor(outputKey, desktop, area.height() > area.width());
 }
 
 QList<QRectF> SchmancyZones::zoneRects(const QString &outputKey, const QString &desktop) const

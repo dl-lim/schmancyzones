@@ -456,9 +456,42 @@ Layout blank()
     return layout;
 }
 
+Layout evenGrid(int rowCount, int columnCount)
+{
+    rowCount = std::max(1, rowCount);
+    columnCount = std::max(1, columnCount);
+    QList<QList<int>> cells;
+    for (int r = 0; r < rowCount; ++r) {
+        QList<int> row;
+        for (int c = 0; c < columnCount; ++c) {
+            row.append(r * columnCount + c);
+        }
+        cells.append(row);
+    }
+    return makeGrid(QStringLiteral("grid-%1x%2").arg(rowCount).arg(columnCount),
+                    QStringLiteral("Grid (%1 × %2)").arg(rowCount).arg(columnCount),
+                    equalParts(rowCount), equalParts(columnCount), cells);
+}
+
+Layout horizontal()
+{
+    Layout layout = evenGrid(2, 3);
+    layout.name = QStringLiteral("Horizontal (2 × 3)");
+    return layout;
+}
+
+Layout vertical()
+{
+    Layout layout = evenGrid(3, 2);
+    layout.name = QStringLiteral("Vertical (3 × 2)");
+    return layout;
+}
+
 QList<Layout> defaults()
 {
     return {
+        horizontal(),
+        vertical(),
         priorityGrid(3),
         columns(3),
         rows(3),

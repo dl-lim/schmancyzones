@@ -70,19 +70,22 @@ struct Assignment {
 struct Config {
     // 2: new default palette; version 1 files still holding the old default colours are migrated.
     // 3: dark border default; files still holding version 2's pale border default are migrated.
-    static constexpr int s_version = 3;
+    // 4: Horizontal/Vertical default layouts by monitor orientation; added to older files.
+    static constexpr int s_version = 4;
 
     Settings settings;
     QList<Layout> layouts;
     QList<Assignment> assignments;
     QMap<int, QString> quickKeys; // 0..9 -> layout id, for Ctrl+Meta+Alt+<digit>
-    QString defaultLayout; // used where nothing is assigned
+    QString defaultLayout; // landscape monitors with nothing assigned
+    QString defaultPortraitLayout; // portrait monitors (taller than wide) with nothing assigned
 
     static Config defaults();
 
     const Layout *layout(const QString &id) const;
-    /// The layout in effect for an output and desktop (falls back to the default layout).
-    const Layout *layoutFor(const QString &output, const QString &desktop) const;
+    /// The layout in effect for an output and desktop. Without an assignment, the landscape or
+    /// portrait default applies depending on @p portrait.
+    const Layout *layoutFor(const QString &output, const QString &desktop, bool portrait = false) const;
     /// Assign a layout. With an empty @p desktop the assignment applies to all desktops of the output.
     void assign(const QString &output, const QString &desktop, const QString &layoutId);
 

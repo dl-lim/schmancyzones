@@ -146,12 +146,14 @@ private Q_SLOTS:
         backend.newLayout(QStringLiteral("grid"), 4);
         const QString id = backend.current().value(QStringLiteral("id")).toString();
         backend.setQuickKey(3);
-        backend.makeDefault();
+        backend.makeDefault(false);
+        backend.makeDefault(true);
         backend.applyToScreen(false);
         backend.removeCurrent();
         QVERIFY(!backend.config().layout(id));
         QVERIFY(!backend.config().quickKeys.values().contains(id));
         QVERIFY(backend.config().defaultLayout != id);
+        QVERIFY(backend.config().defaultPortraitLayout != id);
         for (const auto &assignment : backend.config().assignments) {
             QVERIFY(assignment.layout != id);
         }

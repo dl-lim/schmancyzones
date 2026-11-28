@@ -46,8 +46,9 @@ Item {
                                 elide: Text.ElideRight
                             }
                             Label {
-                                visible: modelData.isDefault
-                                text: "default"
+                                visible: modelData.isDefault || modelData.isPortraitDefault
+                                text: modelData.isDefault && modelData.isPortraitDefault ? "default"
+                                    : modelData.isDefault ? "landscape default" : "portrait default"
                                 opacity: 0.6
                                 font.pointSize: Qt.application.font.pointSize * 0.85
                             }
@@ -146,10 +147,25 @@ Item {
                     editable: true
                     onValueModified: backend.setSensitivityRadius(value)
                 }
-                Button {
-                    text: page.current.isDefault ? "Default layout" : "Use as default"
-                    enabled: !page.current.isDefault
-                    onClicked: backend.makeDefault()
+                RowLayout {
+                    Button {
+                        text: "Landscape default"
+                        checkable: true
+                        checked: !!page.current.isDefault
+                        enabled: !page.current.isDefault
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Use this layout on landscape monitors that have no layout assigned"
+                        onClicked: backend.makeDefault(false)
+                    }
+                    Button {
+                        text: "Portrait default"
+                        checkable: true
+                        checked: !!page.current.isPortraitDefault
+                        enabled: !page.current.isPortraitDefault
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Use this layout on portrait monitors that have no layout assigned"
+                        onClicked: backend.makeDefault(true)
+                    }
                 }
             }
 

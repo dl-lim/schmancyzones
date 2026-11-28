@@ -76,6 +76,7 @@ QVariantList EditorBackend::layouts() const
             {QStringLiteral("zoneCount"), layout.zoneCount()},
             {QStringLiteral("quickKey"), quickKey},
             {QStringLiteral("isDefault"), layout.id == m_config.defaultLayout},
+            {QStringLiteral("isPortraitDefault"), layout.id == m_config.defaultPortraitLayout},
         });
     }
     return list;
@@ -219,6 +220,7 @@ QVariantMap EditorBackend::current() const
         {QStringLiteral("dividers"), dividers},
         {QStringLiteral("quickKey"), quickKey},
         {QStringLiteral("isDefault"), layout->id == m_config.defaultLayout},
+        {QStringLiteral("isPortraitDefault"), layout->id == m_config.defaultPortraitLayout},
     };
 }
 
@@ -314,6 +316,9 @@ void EditorBackend::removeCurrent()
     if (m_config.defaultLayout == id) {
         m_config.defaultLayout = m_config.layouts.first().id;
     }
+    if (m_config.defaultPortraitLayout == id) {
+        m_config.defaultPortraitLayout = m_config.defaultLayout;
+    }
     m_current = std::min(m_current, int(m_config.layouts.size()) - 1);
     notifyLayoutChanged();
     Q_EMIT screensChanged();
@@ -370,11 +375,12 @@ void EditorBackend::setQuickKey(int key)
     notifyLayoutChanged();
 }
 
-void EditorBackend::makeDefault()
+void EditorBackend::makeDefault(bool portrait)
 {
     if (const SZ::Layout *layout = currentLayout()) {
-        m_config.defaultLayout = layout->id;
+        (portrait ? m_config.defaultPortraitLayout : m_config.defaultLayout) = layout->id;
         notifyLayoutChanged();
+        refreshScreens(); // monitors without an assignment may now use it
     }
 }
 
@@ -584,7 +590,7 @@ void EditorBackend::refreshScreens()
         // Plugin not running: fall back to what Qt knows about the monitors.
         const auto screens = QGuiApplication::screens();
         for (QScreen *screen : screens) {
-            const SZ::Layout *layout = m_config.layoutFor(screen->name(), QString());
+            const SZ::Layout *layout = m_config.layoutFor(screen->name(), QString(), screen->availableGeometry().height() > screen->availableGeometry().width());
             m_screens.append(QVariantMap{
                 {QStringLiteral("name"), screen->name()},
                 {QStringLiteral("key"), m_config.settings.spanZonesAcrossMonitors ? QStringLiteral("*") : screen->name()},

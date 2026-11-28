@@ -81,7 +81,8 @@ public:
     Q_INVOKABLE void setShowSpacing(bool show);
     Q_INVOKABLE void setSensitivityRadius(int radius);
     Q_INVOKABLE void setQuickKey(int key); // -1 clears
-    Q_INVOKABLE void makeDefault();
+    /// Default for monitors without an assigned layout: landscape, or portrait when @p portrait.
+    Q_INVOKABLE void makeDefault(bool portrait);
 
     // Grid editing; x/y are preview coordinates (0..1)
     Q_INVOKABLE bool splitZone(int zone, bool verticalLine, double x, double y);

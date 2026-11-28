@@ -166,10 +166,19 @@ KWin's own Shift-drag tiling is kept out of the way while SchmancyZones manages 
 
 ### Editing layouts
 
-- **Grid layouts**: click a zone to split it with a vertical line, Shift+click for a horizontal line. Drag from one zone to another to select a range, then **Merge**. Drag the yellow handles to resize.
+- **Grid layouts**: hover a zone and use its buttons to split it in half side by side or top and bottom, or to delete it (a neighbouring zone takes its space). Clicking anywhere in a zone splits it at that point (Shift+click for a horizontal line). Drag from one zone to another to select a range, then **Merge**. Drag the handles between zones to resize. Each zone shows its size in pixels on the selected monitor.
 - **Canvas layouts**: add zones, drag them to move, drag the corner handle to resize. Zones may overlap; *When zones overlap* in Settings decides which one a drop picks.
-- Per layout: name, spacing (gaps), span distance, quick-switch key, default layout.
+- Per layout: name, spacing (gaps), span distance, quick-switch key.
 - **Apply to monitor** assigns the layout to the selected monitor, either for all virtual desktops or only the current one.
+
+### Default layouts
+
+Monitors without an assigned layout use a default that matches their shape:
+
+- **Landscape** (wider than tall): *Horizontal (2 × 3)*, two rows of three equal zones.
+- **Portrait** (taller than wide): *Vertical (3 × 2)*, three rows of two equal zones.
+
+Zones are proportions of the monitor, so the defaults fit any resolution. Each monitor works independently: its own layout, its own zones, and layout changes on one monitor never move windows on another. Choose different defaults with **Landscape default** / **Portrait default** in the editor.
 
 Changes are written to `~/.config/schmancyzones/config.json` on **Save**; the plugin reloads it immediately. The file can also be edited by hand.
 

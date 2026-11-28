@@ -59,7 +59,9 @@ def wait_for(predicate, timeout=5.0, interval=0.05, message="condition"):
 class KWinSession:
     """kwin_wayland --virtual with the plugin from $SZ_PREFIX loaded."""
 
-    def __init__(self, artifacts: Path, outputs: int = 1):
+    def __init__(self, artifacts: Path, outputs: int = 1, width: int = WIDTH, height: int = HEIGHT):
+        self.width = width
+        self.height = height
         self.output_count = outputs
         self.artifacts = artifacts
         self.artifacts.mkdir(parents=True, exist_ok=True)
@@ -100,9 +102,9 @@ class KWinSession:
                 "kwin_wayland",
                 "--virtual",
                 "--width",
-                str(WIDTH),
+                str(self.width),
                 "--height",
-                str(HEIGHT),
+                str(self.height),
                 "--output-count",
                 str(self.output_count),
                 "--socket",

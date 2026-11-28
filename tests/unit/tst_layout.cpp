@@ -73,6 +73,23 @@ private Q_SLOTS:
         QVERIFY(layout.isValid());
     }
 
+    void horizontalAndVerticalDefaults()
+    {
+        Layout horizontal = Templates::horizontal();
+        horizontal.showSpacing = false;
+        QCOMPARE(horizontal.zoneCount(), 6);
+        auto rects = horizontal.zoneRects(QRectF(0, 0, 2400, 1000));
+        QCOMPARE(rects[0], QRectF(0, 0, 800, 500));
+        QCOMPARE(rects[5], QRectF(1600, 500, 800, 500));
+
+        Layout vertical = Templates::vertical();
+        vertical.showSpacing = false;
+        QCOMPARE(vertical.zoneCount(), 6);
+        rects = vertical.zoneRects(QRectF(0, 0, 1000, 2400));
+        QCOMPARE(rects[0], QRectF(0, 0, 500, 800));
+        QCOMPARE(rects[5], QRectF(500, 1600, 500, 800));
+    }
+
     void priorityGridFallsBackToGrid()
     {
         const Layout layout = Templates::priorityGrid(12);

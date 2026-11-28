@@ -61,16 +61,26 @@ class KWinTestCase(unittest.TestCase):
     session: KWinSession
     input: FakeInput
     outputs = 1
+    width = WIDTH
+    height = HEIGHT
+    pin_layout = "priority-grid-3"
     artifacts = ARTIFACTS
 
     @classmethod
     def setUpClass(cls):
         if cls is KWinTestCase:
             raise unittest.SkipTest("base class")
-        cls.session = KWinSession(cls.artifacts, outputs=cls.outputs)
+        cls.session = KWinSession(cls.artifacts, outputs=cls.outputs, width=cls.width, height=cls.height)
         cls.session.start()
         cls.input = FakeInput()
-        cls.default_config = cls.session.read_config()
+        cls.starter_config = cls.session.read_config()  # as the plugin writes it on first start
+        cls.default_config = copy.deepcopy(cls.starter_config)
+        if cls.pin_layout:
+            # Most tests use Priority Grid (3) everywhere, whatever the monitor's shape.
+            cls.default_config["defaultLayout"] = cls.pin_layout
+            cls.default_config["defaultPortraitLayout"] = cls.pin_layout
+            cls.session.write_config(cls.default_config)
+            wait_for(lambda: all(o["layout"] == cls.pin_layout for o in cls.session.outputs()), message="pinned layout")
         cls.window_caption = "zone-test"
         cls.session.open_window(cls.window_caption)
 
@@ -83,7 +93,10 @@ class KWinTestCase(unittest.TestCase):
         # Every test starts from the default configuration with the test window free and active.
         if self.session.read_config() != self.default_config:
             self.session.write_config(self.default_config)
-            wait_for(lambda: self.session.outputs()[0]["layout"] == "priority-grid-3", message="default layout")
+            if self.pin_layout:
+                wait_for(lambda: all(o["layout"] == self.pin_layout for o in self.session.outputs()), message="default layout")
+            else:
+                time.sleep(0.6)
         window = self.window()
         if "zone" in window:
             self.free_window()
@@ -129,8 +142,8 @@ class KWinTestCase(unittest.TestCase):
         self.end_drag()
         wait_for(lambda: "zone" not in self.window(), message="window to be free")
 
-    def shift_drag_to(self, x, y, screenshot=None):
-        self.begin_drag()
+    def shift_drag_to(self, x, y, screenshot=None, caption=None):
+        self.begin_drag(caption)
         self.input.key(KEY_LEFTSHIFT, True)
         self.input.move(x, y, steps=10)
         state = self.session.drag_state()
@@ -151,6 +164,17 @@ class ZoneTests(KWinTestCase):
         self.assertEqual(outputs[0]["layout"], "priority-grid-3")
         self.assertEqual(rect(outputs[0]["workArea"]), (0, 0, WIDTH, HEIGHT))
         self.assertTrue(self.session.config_path.exists(), "plugin writes a starter config")
+
+    def test_00b_landscape_default_is_horizontal_grid(self):
+        self.assertEqual(self.starter_config["defaultLayout"], "grid-2x3")
+        self.assertEqual(self.starter_config["defaultPortraitLayout"], "grid-3x2")
+        self.session.write_config(self.starter_config)
+        wait_for(lambda: self.session.outputs()[0]["layout"] == "grid-2x3", message="horizontal default")
+        # 2 rows x 3 columns, even: (1600 - 4*16) / 3 = 512 wide, (1000 - 3*16) / 2 = 476 high.
+        self.shift_drag_to(200, 200)
+        self.wait_geometry((16, 16, 512, 476))
+        self.shift_drag_to(1400, 800)
+        self.wait_geometry((1072, 508, 512, 476))
 
     def test_01_plain_drag_does_not_snap(self):
         before = self.geometry()
@@ -304,7 +328,8 @@ class ZoneTests(KWinTestCase):
         self.assertEqual(self.window()["zone"]["zones"], [1, 2])
 
     def test_14_quick_layout_switch(self):
-        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_DIGITS[2])
+        # Default quick keys: 1 Horizontal, 2 Vertical, 3 Priority Grid (3), 4 Columns (3), ...
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_DIGITS[4])
         wait_for(lambda: self.session.outputs()[0]["layout"] == "columns-3", message="columns layout active")
         self.assertTrue(self.session.drag_state()["overlayVisible"], "zones flash after switching")
         assignments = self.session.read_config()["assignments"]
@@ -312,7 +337,7 @@ class ZoneTests(KWinTestCase):
         # Columns (3): (1600 - 64) / 3 = 512 wide each.
         self.shift_drag_to(1400, MID_Y)
         self.wait_geometry((1072, 16, 512, 968))
-        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_DIGITS[1])
+        self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_DIGITS[3])
         wait_for(lambda: self.session.outputs()[0]["layout"] == "priority-grid-3", message="default layout back")
 
     def test_15_custom_grid_from_config(self):
@@ -485,6 +510,34 @@ class MultiMonitorTests(KWinTestCase):
         self.input.tap(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_LEFTALT, KEY_RIGHT)
         self.wait_geometry((WIDTH + 16, 16, 384, 968))  # zone 0 of the second monitor
 
+    def test_03b_monitors_are_independent(self):
+        """Windows on one monitor are unaffected by zones and layout changes on the other."""
+        other = "zone-test-right"
+        self.session.open_window(other, 420, 300)
+        second = self.second_output()["name"]
+
+        # One window snapped on each monitor.
+        self.shift_drag_to(WIDTH + 200, MID_Y, caption=other)
+        self.wait_geometry((WIDTH + 16, 16, 384, 968), caption=other)
+        self.shift_drag_to(1400, MID_Y)
+        self.wait_geometry(ZONE[2])
+        first_zone = self.window()["zone"]
+        self.assertNotEqual(first_zone["output"], second)
+
+        # Change the second monitor's layout: its window leaves the old layout's zone...
+        self.assertTrue(self.session.zones().setLayout(second, "", "columns-3"))
+        wait_for(lambda: "zone" not in self.window(other), message="second monitor window released")
+        # ...while the first monitor's window keeps its place and zone.
+        time.sleep(0.3)
+        self.assertEqual(self.window()["zone"], first_zone)
+        self.wait_geometry(ZONE[2])
+
+        # Snapping on the first monitor still uses its own layout.
+        self.shift_drag_to(200, MID_Y)
+        self.wait_geometry(ZONE[0])
+        self.shift_drag_to(WIDTH + 1400, MID_Y, caption=other)
+        self.wait_geometry((WIDTH + 1072, 16, 512, 968), caption=other)
+
     def test_04_zones_span_all_monitors(self):
         config = copy.deepcopy(self.default_config)
         config["settings"]["spanZonesAcrossMonitors"] = True
@@ -494,6 +547,23 @@ class MultiMonitorTests(KWinTestCase):
         state = self.shift_drag_to(WIDTH, MID_Y, screenshot="04-span-monitors")
         self.assertEqual(state["highlighted"], [1])
         self.wait_geometry((816, 16, 1568, 968))
+
+
+class PortraitTests(KWinTestCase):
+    """A single portrait monitor (1000 x 1600) with the shipped defaults."""
+
+    width = 1000
+    height = 1600
+    pin_layout = None
+    artifacts = ARTIFACTS / "portrait"
+
+    def test_00_portrait_default_is_vertical_grid(self):
+        self.assertEqual(self.session.outputs()[0]["layout"], "grid-3x2")
+        # 3 rows x 2 columns, even: (1000 - 3*16) / 2 = 476 wide, (1600 - 4*16) / 3 = 512 high.
+        self.shift_drag_to(200, 200, screenshot="00-portrait-default")
+        self.wait_geometry((16, 16, 476, 512))
+        self.shift_drag_to(800, 1400)
+        self.wait_geometry((508, 1072, 476, 512))
 
 
 if __name__ == "__main__":

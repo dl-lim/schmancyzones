@@ -69,6 +69,12 @@ Layout grid(int count);
 Layout priorityGrid(int count);
 Layout focus(int count);
 Layout blank();
+/// Even grid with @p rowCount rows and @p columnCount columns, one zone per cell.
+Layout evenGrid(int rowCount, int columnCount);
+/// Default for landscape monitors: 2 rows x 3 columns.
+Layout horizontal();
+/// Default for portrait monitors: 3 rows x 2 columns.
+Layout vertical();
 /// All presets with their default zone counts, used to seed a fresh configuration.
 QList<Layout> defaults();
 }
