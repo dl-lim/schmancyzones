@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+
+import dbus
 import subprocess
 import sys
 import time
@@ -437,7 +439,7 @@ class ZoneTests(KWinTestCase):
 
 
     def test_20_update_without_restarting_kwin(self):
-        """Install a different build, reload the plugin over D-Bus, and the new code runs."""
+        """Install a different build; the running plugin switches to it on its own."""
         import os
         import shutil
 
@@ -454,12 +456,14 @@ class ZoneTests(KWinTestCase):
         shutil.copy(update_dir / new_name, impl_dir / new_name)
         shutil.copy(update_dir / "current", impl_dir / "current")
 
-        plugins = self.session.kwin_plugins()
-        plugins.UnloadPlugin("schmancyzones")
-        wait_for(lambda: not self.session.bus.name_has_owner("org.kde.schmancyzones"), message="plugin unloaded")
-        self.assertTrue(plugins.LoadPlugin("schmancyzones"))
-        wait_for(lambda: self.session.bus.name_has_owner("org.kde.schmancyzones"), message="plugin reloaded")
-        self.assertEqual(str(self.session.zones().buildId()), new_id)
+        # No reload commands: the running plugin notices the new build and swaps itself.
+        def running_build():
+            try:
+                return str(self.session.zones().buildId())
+            except dbus.DBusException:
+                return None  # between unload and load
+
+        wait_for(lambda: running_build() == new_id, timeout=20, message="plugin to switch to the new build")
 
         # The editor opened by test 18 sits on top of the test window; close it, then check the
         # reloaded plugin still snaps windows.

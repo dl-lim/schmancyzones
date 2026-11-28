@@ -107,6 +107,8 @@ private:
 
     void setupShortcuts();
     void watchConfig();
+    /// Reload the plugin when a different build is installed (after `yay -U`).
+    void watchForUpdates();
     void loadState();
     void saveState() const;
     void saveConfig();
@@ -142,6 +144,9 @@ private:
     QString m_configPath;
     QString m_statePath;
     QFileSystemWatcher m_watcher;
+    QFileSystemWatcher m_updateWatcher;
+    QTimer m_updateTimer;
+    bool m_reloadRequested = false;
     QTimer m_reloadTimer;
     QByteArray m_lastWrittenConfig;
 

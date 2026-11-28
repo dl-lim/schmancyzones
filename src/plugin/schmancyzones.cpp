@@ -27,6 +27,10 @@
 #include <QProcess>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QDBusConnection>
+#include <QDBusMessage>
+
+#include <dlfcn.h>
 
 Q_LOGGING_CATEGORY(SZ_LOG, "schmancyzones", QtInfoMsg)
 
@@ -128,6 +132,7 @@ SchmancyZones::SchmancyZones()
         reloadConfig();
     });
     watchConfig();
+    watchForUpdates();
 
     auto *workAreaTimer = new QTimer(this);
     workAreaTimer->setSingleShot(true);
@@ -169,6 +174,76 @@ void SchmancyZones::watchConfig()
     });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] {
         m_reloadTimer.start();
+    });
+}
+
+namespace
+{
+QString ownLibraryPath()
+{
+    Dl_info info;
+    if (dladdr(reinterpret_cast<void *>(&ownLibraryPath), &info) && info.dli_fname) {
+        return QFileInfo(QFile::decodeName(info.dli_fname)).absoluteFilePath();
+    }
+    return {};
+}
+
+void callKWinPlugins(const QString &method)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Plugins"), QStringLiteral("org.kde.KWin.Plugins"), method);
+    message << QStringLiteral("schmancyzones");
+    // Asynchronous: KWin handles it from its event loop, after this plugin has returned.
+    QDBusConnection::sessionBus().send(message);
+}
+}
+
+void SchmancyZones::watchForUpdates()
+{
+    // Installed through the loader as <dir>/schmancyzones-impl-<id>.so, with <dir>/current
+    // naming the build that should run. When an upgrade points "current" at a different build,
+    // ask KWin to unload and load the plugin, which brings in the new build.
+    const QFileInfo self(ownLibraryPath());
+    if (!self.fileName().startsWith(QLatin1String("schmancyzones-impl-"))) {
+        return;
+    }
+    const QString directory = self.absolutePath();
+    const QString currentPath = directory + QStringLiteral("/current");
+    m_updateWatcher.addPath(directory);
+    if (QFile::exists(currentPath)) {
+        m_updateWatcher.addPath(currentPath);
+    }
+    m_updateTimer.setSingleShot(true);
+    m_updateTimer.setInterval(1500); // let the package manager finish writing files
+
+    auto schedule = [this, currentPath] {
+        if (QFile::exists(currentPath) && !m_updateWatcher.files().contains(currentPath)) {
+            m_updateWatcher.addPath(currentPath);
+        }
+        m_updateTimer.start();
+    };
+    connect(&m_updateWatcher, &QFileSystemWatcher::directoryChanged, this, schedule);
+    connect(&m_updateWatcher, &QFileSystemWatcher::fileChanged, this, schedule);
+
+    connect(&m_updateTimer, &QTimer::timeout, this, [this, directory, currentPath, ownName = self.fileName()] {
+        if (m_reloadRequested) {
+            return;
+        }
+        QFile current(currentPath);
+        if (!current.open(QIODevice::ReadOnly)) {
+            return;
+        }
+        const QString installed = QString::fromUtf8(current.readAll()).trimmed();
+        if (installed.isEmpty() || installed == ownName || !QFile::exists(directory + QLatin1Char('/') + installed)) {
+            return;
+        }
+        if (m_drag.window) {
+            m_updateTimer.start(); // never swap code in the middle of a drag
+            return;
+        }
+        m_reloadRequested = true;
+        qCInfo(SZ_LOG) << "new build installed:" << installed << "- reloading";
+        callKWinPlugins(QStringLiteral("UnloadPlugin"));
+        callKWinPlugins(QStringLiteral("LoadPlugin"));
     });
 }
 

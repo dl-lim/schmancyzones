@@ -13,9 +13,7 @@ post_install() {
 
 post_upgrade() {
     cat <<'EOF'
-==> SchmancyZones upgraded. Load the new version in the running session with:
-      qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
-      qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
-    Reopen the SchmancyZones editor if it is running.
+==> SchmancyZones upgraded. The running plugin switches to the new version by itself within a
+    few seconds. Reopen the SchmancyZones editor if it is running.
 EOF
 }

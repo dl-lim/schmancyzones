@@ -14,15 +14,27 @@ I made it because I couldn't find anything that fully replicates FancyZones nati
 
 Run these in a terminal on your desktop, as your normal user, from the repository root.
 
-### 1. Build the package
+### 1. Get the package
 
-The package is built in a container that tracks Arch's current KWin:
+KWin only loads plugins built for its exact version, so the package has to match the machine's KWin. Check it with:
+
+```sh
+pacman -Q kwin
+```
+
+**If it matches the KWin listed on the [latest release](https://github.com/dl-lim/schmancyzones/releases)**, download the package from there (the repository is private, so use `gh`):
+
+```sh
+gh release download --repo dl-lim/schmancyzones --pattern 'schmancyzones-0*.pkg.tar.zst' --dir dist
+```
+
+**Otherwise build it** in a container that tracks Arch's current KWin (from a clone of this repository, with Docker installed):
 
 ```sh
 docker compose run --rm package
 ```
 
-This writes `dist/schmancyzones-<version>-x86_64.pkg.tar.zst`.
+Either way the package ends up as `dist/schmancyzones-<version>-x86_64.pkg.tar.zst`.
 
 ### 2. Turn off KWin's screen-edge snapping
 
@@ -97,9 +109,9 @@ qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
 
 ## Updating
 
-Updates take effect without logging out.
+Install the new package; that's all. Within a couple of seconds the running plugin notices the new build and has KWin reload it, so there is no need to log out or run anything else.
 
-1. Build the package:
+1. Build the package (or download it from the [latest release](https://github.com/dl-lim/schmancyzones/releases)):
 
    ```sh
    docker compose run --rm package
@@ -111,27 +123,25 @@ Updates take effect without logging out.
    yay -U dist/schmancyzones-0.1.0-1-x86_64.pkg.tar.zst
    ```
 
-3. Reload the plugin in the running session:
-
-   ```sh
-   qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
-   ```
-
-   ```sh
-   qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
-   ```
-
-4. Close and reopen the editor if it is open.
-
-To see which build is running:
+Reopen the editor if it was open. To see which build is running:
 
 ```sh
 qdbus6 org.kde.schmancyzones /SchmancyZones buildId
 ```
 
-How this works: KWin keeps a plugin's library in memory for its whole session and never re-reads it. So the plugin KWin loads is a small loader that never changes, and the real code is installed as `/usr/lib/schmancyzones/schmancyzones-impl-<build id>.so`, under a new name for every build. Reloading the plugin makes the loader pick up the newly installed file.
+How this works: KWin keeps a plugin's library in memory for its whole session and never re-reads it. So the plugin KWin loads is a small loader that never changes, and the real code is installed as `/usr/lib/schmancyzones/schmancyzones-impl-<build id>.so`, under a new name for every build, with `/usr/lib/schmancyzones/current` naming the build to run. The running plugin watches that folder; when `current` names a different build it asks KWin to unload and load it, and the loader brings in the new code. It never swaps in the middle of a drag.
 
-Releases before the loader existed have to be replaced once by logging out and back in (or restarting KWin with `kwin_wayland --replace`).
+To reload by hand (e.g. after building to a custom location):
+
+```sh
+qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
+```
+
+```sh
+qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
+```
+
+Releases from before automatic reloading have to be replaced once by logging out and back in (or restarting KWin with `kwin_wayland --replace`).
 
 ### After KWin upgrades
 
