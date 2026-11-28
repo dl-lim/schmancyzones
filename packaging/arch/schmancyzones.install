@@ -4,6 +4,7 @@ _activate() {
       qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
     (or log out and back in). Hold Shift while dragging a window to show zones.
     Edit layouts and settings with "SchmancyZones" in the application menu, or Meta+Shift+E.
+    To remove it and put KDE back the way it was: schmancyzones-uninstall
 EOF
 }
 

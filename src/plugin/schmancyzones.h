@@ -109,6 +109,10 @@ private:
     void watchConfig();
     /// Reload the plugin when a different build is installed (after `yay -U`).
     void watchForUpdates();
+    /// Turn KWin's edge snapping off (setting on) or give it back (setting off / unloading).
+    void applyEdgeSnapping();
+    void restoreEdgeSnapping();
+    void setKwinEdgeOptions(bool maximize, bool tiling);
     void loadState();
     void saveState() const;
     void saveConfig();
@@ -147,6 +151,12 @@ private:
     QFileSystemWatcher m_updateWatcher;
     QTimer m_updateTimer;
     bool m_reloadRequested = false;
+
+    // KWin's own drag-to-edge maximise/tile, turned off while the plugin runs (a setting).
+    bool m_edgeOverride = false;
+    bool m_savedEdgeMaximize = true;
+    bool m_savedEdgeTiling = true;
+    bool m_changingEdgeOptions = false;
     QTimer m_reloadTimer;
     QByteArray m_lastWrittenConfig;
 

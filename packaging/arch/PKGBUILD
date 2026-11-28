@@ -3,7 +3,7 @@
 # against, so rebuild this package whenever kwin is upgraded; a pacman hook
 # reminds you.
 pkgname=schmancyzones
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="FancyZones-style window zones for KDE Plasma: KWin plugin and layout editor"
 arch=(x86_64)
@@ -31,4 +31,7 @@ package() {
     # Record the KWin release this build matches, for the upgrade hook.
     install -dm755 "$pkgdir/usr/share/schmancyzones"
     pacman -Q kwin | awk '{print $2}' > "$pkgdir/usr/share/schmancyzones/built-against-kwin"
+    pacman -Q qt6-base | awk '{print $2}' > "$pkgdir/usr/share/schmancyzones/built-against-qt"
+    # Uninstaller that puts KDE back the way it was; see scripts/uninstall.sh.
+    install -Dm755 "$pkgname-$pkgver/scripts/uninstall.sh" "$pkgdir/usr/bin/schmancyzones-uninstall"
 }

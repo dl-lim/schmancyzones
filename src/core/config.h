@@ -29,6 +29,7 @@ struct Settings {
     bool layoutChangeMoveWindows = false; // move windows into the same zone index when the layout changes
     bool appLastZoneMoveWindows = false; // reopen apps in the zone they were last in
     bool allowChildWindows = false; // snap transient/dialog windows too
+    bool disableKwinEdgeSnapping = true; // turn off KWin's drag-to-edge maximise/tile while running
     QStringList excludedApps; // window classes, case-insensitive substring match
 
     // Keyboard

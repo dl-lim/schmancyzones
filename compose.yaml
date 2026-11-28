@@ -35,6 +35,12 @@ services:
     extends: dev
     command: bash packaging/arch/build-in-container.sh
 
+  # Run the install and uninstall scripts against the package in ./dist, in a clean container.
+  scripts-test:
+    extends: dev
+    user: "0:0"
+    command: bash tests/scripts/test_scripts.sh
+
   # Install the package from ./dist into a clean container and run the
   # integration tests against it.
   package-test:
@@ -43,4 +49,4 @@ services:
     environment:
       HOST_UID: "${UID:-1000}"
       HOST_GID: "${GID:-1000}"
-      SZ_TEST_PACKAGE: /src/dist/schmancyzones-0.1.0-1-x86_64.pkg.tar.zst
+      SZ_TEST_PACKAGE: /src/dist/schmancyzones-0.2.0-1-x86_64.pkg.tar.zst

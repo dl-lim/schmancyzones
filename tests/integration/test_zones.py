@@ -78,9 +78,11 @@ class KWinTestCase(unittest.TestCase):
         cls.starter_config = cls.session.read_config()  # as the plugin writes it on first start
         cls.default_config = copy.deepcopy(cls.starter_config)
         if cls.pin_layout:
-            # Most tests use Priority Grid (3) everywhere, whatever the monitor's shape.
+            # Most tests use Priority Grid (3) everywhere, whatever the monitor's shape, and keep
+            # KWin's own edge snapping on so they can check SchmancyZones keeps it out of the way.
             cls.default_config["defaultLayout"] = cls.pin_layout
             cls.default_config["defaultPortraitLayout"] = cls.pin_layout
+            cls.default_config["settings"]["disableKwinEdgeSnapping"] = False
             cls.session.write_config(cls.default_config)
             wait_for(lambda: all(o["layout"] == cls.pin_layout for o in cls.session.outputs()), message="pinned layout")
         cls.window_caption = "zone-test"
@@ -160,7 +162,7 @@ class ZoneTests(KWinTestCase):
     """Single 1600x1000 monitor."""
 
     def test_00_plugin_loaded(self):
-        self.assertEqual(str(self.session.zones().version()), "0.1.0")
+        self.assertEqual(str(self.session.zones().version()), "0.2.0")
         outputs = self.session.outputs()
         self.assertEqual(len(outputs), 1)
         self.assertEqual(outputs[0]["layout"], "priority-grid-3")
@@ -471,6 +473,56 @@ class ZoneTests(KWinTestCase):
         wait_for(lambda: not any(w["caption"].startswith("SchmancyZones") for w in self.session.windows()), message="editor closed")
         self.shift_drag_to(200, MID_Y)
         self.wait_geometry(ZONE[0])
+
+
+    def maximised_by_plain_drag_to_top(self) -> bool:
+        self.begin_drag()
+        self.input.move(800, 0, steps=10)
+        time.sleep(0.6)  # longer than KWin's edge-maximise delay
+        self.end_drag()
+        time.sleep(0.4)
+        maximised = self.geometry() == (0, 0, WIDTH, HEIGHT)
+        self.free_window()
+        return maximised
+
+    def test_21_kde_edge_snapping_off_while_running(self):
+        self.assertTrue(self.starter_config["settings"]["disableKwinEdgeSnapping"], "on by default")
+        config = copy.deepcopy(self.default_config)
+        config["settings"]["disableKwinEdgeSnapping"] = True
+        self.session.write_config(config)
+        wait_for(lambda: not self.session.drag_state()["electricBorderMaximize"], message="edge snapping off")
+        self.assertFalse(self.maximised_by_plain_drag_to_top(), "KDE edge maximise must be off")
+
+        # Switching the setting off gives it back.
+        config["settings"]["disableKwinEdgeSnapping"] = False
+        self.session.write_config(config)
+        wait_for(lambda: self.session.drag_state()["electricBorderMaximize"], message="edge snapping back")
+        self.assertTrue(self.maximised_by_plain_drag_to_top())
+
+        # Unloading the plugin gives it back too.
+        config["settings"]["disableKwinEdgeSnapping"] = True
+        self.session.write_config(config)
+        wait_for(lambda: not self.session.drag_state()["electricBorderMaximize"], message="edge snapping off again")
+        start = self.geometry()  # the plugin reports window positions; ask before unloading it
+        plugins = self.session.kwin_plugins()
+        plugins.UnloadPlugin("schmancyzones")
+        wait_for(lambda: not self.session.bus.name_has_owner("org.kde.schmancyzones"), message="plugin unloaded")
+        self.begin_plain_drag_to_top_without_plugin(start)
+        self.assertTrue(plugins.LoadPlugin("schmancyzones"))
+        wait_for(lambda: self.session.bus.name_has_owner("org.kde.schmancyzones"), message="plugin reloaded")
+        # Checked after reloading, since the plugin is what reports window positions.
+        self.assertEqual(self.geometry(), (0, 0, WIDTH, HEIGHT), "KDE edge maximise restored after unloading")
+
+    def begin_plain_drag_to_top_without_plugin(self, g):
+        """Meta-drag to the top edge while the plugin is not loaded (no drag state to wait on)."""
+        self.input.move(g[0] + g[2] / 2, g[1] + g[3] / 2)
+        self.input.key(KEY_LEFTMETA, True)
+        self.input.button(BTN_LEFT, True)
+        self.input.key(KEY_LEFTMETA, False)
+        self.input.move(800, 0, steps=10)
+        time.sleep(0.6)
+        self.input.button(BTN_LEFT, False)
+        time.sleep(0.6)
 
 
 class MultiMonitorTests(KWinTestCase):
