@@ -10,12 +10,19 @@ kcoreaddons_add_plugin(schmancyzones INSTALL_NAMESPACE "kwin/plugins" SOURCES
     dbusinterface.cpp
 )
 
+# KWin caches compiled QML by URL and does not notice when a plugin's embedded file
+# changes, so put a content hash in the resource path: a changed overlay gets a new URL.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS overlay.qml)
+file(SHA1 ${CMAKE_CURRENT_SOURCE_DIR}/overlay.qml overlay_hash)
+string(SUBSTRING "${overlay_hash}" 0 12 overlay_hash)
+
 qt_add_resources(schmancyzones "overlay"
-    PREFIX "/schmancyzones"
+    PREFIX "/schmancyzones/${overlay_hash}"
     FILES overlay.qml
 )
 
 target_compile_definitions(schmancyzones PRIVATE
+    SCHMANCYZONES_OVERLAY_URL="qrc:/schmancyzones/${overlay_hash}/overlay.qml"
     SCHMANCYZONES_VERSION="${PROJECT_VERSION}"
     SCHMANCYZONES_EDITOR_PATH="${KDE_INSTALL_FULL_BINDIR}/schmancyzones-editor"
 )

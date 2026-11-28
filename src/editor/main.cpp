@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] {
         QCoreApplication::exit(1);
     }, Qt::QueuedConnection);
-    engine.load(QUrl(QStringLiteral("qrc:/editor/Main.qml")));
+    engine.load(QUrl(QStringLiteral(SCHMANCYZONES_EDITOR_QML_URL)));
     if (engine.rootObjects().isEmpty()) {
         return 1;
     }

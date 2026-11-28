@@ -25,7 +25,7 @@ QVariantMap rectToMap(const QRectF &rect, const QPointF &origin)
 Overlay::Overlay(QObject *parent)
     : QObject(parent)
     , m_engine(std::make_unique<QQmlEngine>())
-    , m_component(std::make_unique<QQmlComponent>(m_engine.get(), QUrl(QStringLiteral("qrc:/schmancyzones/overlay.qml"))))
+    , m_component(std::make_unique<QQmlComponent>(m_engine.get(), QUrl(QStringLiteral(SCHMANCYZONES_OVERLAY_URL))))
 {
     if (m_component->isError()) {
         qCWarning(SZ_OVERLAY) << "cannot load overlay:" << m_component->errorString();

@@ -190,18 +190,21 @@ Item {
                 }
             }
 
+            // The backend call rebuilds this toolbar, destroying the button, so it must come last.
             HalfButton {
                 verticalLine: true
                 onClicked: {
-                    backend.splitZoneHalf(tools.modelData.index, true)
+                    const zone = tools.modelData.index
                     canvas.selection = []
+                    backend.splitZoneHalf(zone, true)
                 }
             }
             HalfButton {
                 verticalLine: false
                 onClicked: {
-                    backend.splitZoneHalf(tools.modelData.index, false)
+                    const zone = tools.modelData.index
                     canvas.selection = []
+                    backend.splitZoneHalf(zone, false)
                 }
             }
             Button {
@@ -231,8 +234,9 @@ Item {
                     color: parent.down ? "#a33a3a" : Qt.rgba(0.64, 0.23, 0.23, parent.hovered ? 0.95 : 0.6)
                 }
                 onClicked: {
-                    backend.deleteZone(tools.modelData.index)
+                    const zone = tools.modelData.index
                     canvas.selection = []
+                    backend.deleteZone(zone)
                 }
             }
         }
