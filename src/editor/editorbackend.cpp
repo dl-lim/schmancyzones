@@ -432,6 +432,16 @@ bool EditorBackend::splitZoneHalf(int zone, bool verticalLine)
     return splitZone(zone, verticalLine, centre.x(), centre.y());
 }
 
+bool EditorBackend::deleteZone(int zone)
+{
+    SZ::Layout *layout = currentLayout();
+    if (!layout || layout->type != SZ::LayoutType::Grid || !SZ::GridEdit::removeZone(*layout, zone)) {
+        return false;
+    }
+    notifyLayoutChanged();
+    return true;
+}
+
 bool EditorBackend::mergeZones(const QVariantList &zones)
 {
     SZ::Layout *layout = currentLayout();

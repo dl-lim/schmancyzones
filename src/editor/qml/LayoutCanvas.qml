@@ -204,6 +204,37 @@ Item {
                     canvas.selection = []
                 }
             }
+            Button {
+                visible: (canvas.layoutData.zones || []).length > 1
+                implicitWidth: 26
+                implicitHeight: 26
+                padding: 2
+                ToolTip.visible: hovered
+                ToolTip.delay: 300
+                ToolTip.text: "Delete this zone (a neighbouring zone takes its space)"
+                contentItem: Item {
+                    // A cross.
+                    Repeater {
+                        model: [45, -45]
+                        Rectangle {
+                            required property int modelData
+                            anchors.centerIn: parent
+                            width: 14
+                            height: 1.5
+                            rotation: modelData
+                            color: "white"
+                        }
+                    }
+                }
+                background: Rectangle {
+                    radius: 2
+                    color: parent.down ? "#a33a3a" : Qt.rgba(0.64, 0.23, 0.23, parent.hovered ? 0.95 : 0.6)
+                }
+                onClicked: {
+                    backend.deleteZone(tools.modelData.index)
+                    canvas.selection = []
+                }
+            }
         }
     }
 

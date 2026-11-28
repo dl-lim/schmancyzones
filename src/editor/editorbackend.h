@@ -86,6 +86,7 @@ public:
     // Grid editing; x/y are preview coordinates (0..1)
     Q_INVOKABLE bool splitZone(int zone, bool verticalLine, double x, double y);
     Q_INVOKABLE bool splitZoneHalf(int zone, bool verticalLine);
+    Q_INVOKABLE bool deleteZone(int zone); // grid: merge into a neighbour
     Q_INVOKABLE bool mergeZones(const QVariantList &zones);
     Q_INVOKABLE QVariantList zoneRange(int from, int to) const;
     Q_INVOKABLE int zoneAt(double x, double y) const;

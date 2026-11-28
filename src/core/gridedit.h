@@ -22,6 +22,13 @@ bool splitZone(Layout &layout, int zone, Qt::Orientation line, double position, 
 /// Merge the zones into one. The selection grows to the smallest rectangle of whole zones containing them.
 bool mergeZones(Layout &layout, const QList<int> &zones);
 
+/**
+ * Remove @p zone by merging it into a neighbour. Prefers the merge that swallows the fewest
+ * other zones (normally a neighbour sharing a full edge, which simply grows), then the smaller
+ * neighbour, then the lower zone number. Returns false if the layout has only one zone.
+ */
+bool removeZone(Layout &layout, int zone);
+
 /// Move boundary @p index (between column/row index-1 and index) to @p position, clamped so neither side gets smaller than @p minSize.
 bool moveDivider(Layout &layout, Qt::Orientation line, int index, double position, double minSize = 0.02);
 

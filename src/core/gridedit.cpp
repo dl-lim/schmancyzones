@@ -8,6 +8,7 @@
 #include <climits>
 #include <cmath>
 #include <numeric>
+#include <optional>
 
 namespace SZ::GridEdit
 {
@@ -247,6 +248,65 @@ bool mergeZones(Layout &layout, const QList<int> &zones)
         }
     }
     normalise(layout);
+    return true;
+}
+
+bool removeZone(Layout &layout, int zone)
+{
+    if (layout.type != LayoutType::Grid || zone < 0 || zone >= layout.zoneCount() || layout.zoneCount() < 2) {
+        return false;
+    }
+
+    // Zones touching @p zone along an edge.
+    QList<int> neighbours;
+    const int rowCount = layout.cells.size();
+    for (int r = 0; r < rowCount; ++r) {
+        const int colCount = layout.cells[r].size();
+        for (int c = 0; c < colCount; ++c) {
+            if (layout.cells[r][c] != zone) {
+                continue;
+            }
+            const int around[4][2] = {{r - 1, c}, {r + 1, c}, {r, c - 1}, {r, c + 1}};
+            for (const auto &cell : around) {
+                if (cell[0] < 0 || cell[0] >= rowCount || cell[1] < 0 || cell[1] >= colCount) {
+                    continue;
+                }
+                const int other = layout.cells[cell[0]][cell[1]];
+                if (other != zone && !neighbours.contains(other)) {
+                    neighbours.append(other);
+                }
+            }
+        }
+    }
+
+    Layout unspaced = layout; // areas as fractions of the screen, ignoring gaps
+    unspaced.showSpacing = false;
+    const QList<QRectF> rects = unspaced.zoneRects(QRectF(0, 0, 1, 1));
+    std::optional<Layout> best;
+    int bestCount = -1;
+    double bestArea = 0;
+    int bestNeighbour = INT_MAX;
+    for (int neighbour : std::as_const(neighbours)) {
+        Layout candidate = layout;
+        if (!mergeZones(candidate, {zone, neighbour})) {
+            continue;
+        }
+        const int count = candidate.zoneCount(); // higher = fewer zones swallowed
+        const double area = rects.value(neighbour).width() * rects.value(neighbour).height();
+        const bool better = count > bestCount
+            || (count == bestCount && area < bestArea - 1e-9)
+            || (count == bestCount && std::abs(area - bestArea) <= 1e-9 && neighbour < bestNeighbour);
+        if (better) {
+            best = candidate;
+            bestCount = count;
+            bestArea = area;
+            bestNeighbour = neighbour;
+        }
+    }
+    if (!best) {
+        return false;
+    }
+    layout = *best;
     return true;
 }
 

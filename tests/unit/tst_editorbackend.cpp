@@ -104,6 +104,14 @@ private Q_SLOTS:
         QCOMPARE(zones[1].toMap().value(QStringLiteral("pixelHeight")).toInt(), qRound(height / 2.0));
         QCOMPARE(zones[2].toMap().value(QStringLiteral("pixelWidth")).toInt(), qRound(width / 2.0));
         QVERIFY(!backend.splitZoneHalf(7, true));
+
+        // Deleting the bottom-right zone lets the top-right one fill the right half again.
+        QVERIFY(backend.deleteZone(2));
+        const QVariantList after = backend.current().value(QStringLiteral("zones")).toList();
+        QCOMPARE(after.size(), 2);
+        QCOMPARE(after[1].toMap().value(QStringLiteral("pixelHeight")).toInt(), height);
+        QVERIFY(backend.deleteZone(0));
+        QVERIFY(!backend.deleteZone(0)); // the last zone stays
     }
 
     void moveDividerFromPreview()
