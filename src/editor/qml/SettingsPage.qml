@@ -111,10 +111,6 @@ ScrollView {
                     ColourField { label: "Border colour"; key: "zoneBorderColor" }
                 }
                 ColourField { label: "Number colour"; key: "zoneNumberColor" }
-                Button {
-                    text: "Reset to EndeavourOS purple"
-                    onClicked: backend.resetAppearance()
-                }
                 RowLayout {
                     Label { text: "Zone opacity"; Layout.preferredWidth: 200 }
                     Slider {

@@ -651,24 +651,6 @@ void EditorBackend::setSetting(const QString &key, const QVariant &value)
     }
 }
 
-void EditorBackend::resetAppearance()
-{
-    const SZ::Settings defaults;
-    SZ::Settings updated = m_config.settings;
-    updated.zoneColor = defaults.zoneColor;
-    updated.zoneBorderColor = defaults.zoneBorderColor;
-    updated.zoneHighlightColor = defaults.zoneHighlightColor;
-    updated.zoneNumberColor = defaults.zoneNumberColor;
-    updated.zoneHighlightOpacity = defaults.zoneHighlightOpacity;
-    updated.useAccentColour = false;
-    if (updated == m_config.settings) {
-        return;
-    }
-    m_config.settings = updated;
-    markDirty();
-    Q_EMIT settingsChanged();
-}
-
 bool EditorBackend::save()
 {
     QString error;

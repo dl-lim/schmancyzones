@@ -101,9 +101,7 @@ public:
     Q_INVOKABLE void applyToScreen(bool currentDesktopOnly);
 
     // Settings and persistence
-    Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
-    Q_INVOKABLE void resetAppearance(); // default colours and opacity
-    Q_INVOKABLE bool save();
+    Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);    Q_INVOKABLE bool save();
     Q_INVOKABLE void revert();
 
 Q_SIGNALS:

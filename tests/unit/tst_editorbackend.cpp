@@ -106,17 +106,6 @@ private Q_SLOTS:
         QVERIFY(!backend.splitZoneHalf(7, true));
     }
 
-    void resetAppearance()
-    {
-        EditorBackend backend(path());
-        backend.setSetting(QStringLiteral("zoneColor"), QStringLiteral("#112233"));
-        backend.setSetting(QStringLiteral("useAccentColour"), true);
-        backend.resetAppearance();
-        const Settings defaults;
-        QCOMPARE(backend.config().settings.zoneColor, defaults.zoneColor);
-        QVERIFY(!backend.config().settings.useAccentColour);
-    }
-
     void moveDividerFromPreview()
     {
         EditorBackend backend(path());
