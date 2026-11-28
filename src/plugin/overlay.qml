@@ -34,7 +34,7 @@ Window {
             color: highlighted
                 ? Qt.rgba(root.highlightColor.r, root.highlightColor.g, root.highlightColor.b, root.highlightOpacity)
                 : Qt.rgba(root.zoneColor.r, root.zoneColor.g, root.zoneColor.b, root.highlightOpacity * 0.5)
-            border.color: Qt.rgba(root.borderColor.r, root.borderColor.g, root.borderColor.b, 0.9)
+            border.color: Qt.rgba(root.borderColor.r, root.borderColor.g, root.borderColor.b, 0.35)
             border.width: 1
 
             Text {

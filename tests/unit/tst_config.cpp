@@ -143,10 +143,19 @@ private Q_SLOTS:
         QCOMPARE(config.settings.zoneHighlightOpacity, defaults.zoneHighlightOpacity);
         QCOMPARE(config.settings.zoneHighlightColor, QColor(QStringLiteral("#123456")));
 
-        // Version 2 files are taken as written, even if they hold the old values.
+        // Version 2 files keep version 1's values...
         object[QStringLiteral("version")] = 2;
-        const Config current = Config::fromJson(object);
-        QCOMPARE(current.settings.zoneColor, QColor(QStringLiteral("#AACDFF")));
+        const Config v2 = Config::fromJson(object);
+        QCOMPARE(v2.settings.zoneColor, QColor(QStringLiteral("#AACDFF")));
+
+        // ...but lose version 2's pale border default.
+        settings[QStringLiteral("zoneBorderColor")] = QStringLiteral("#E2D4F7");
+        object[QStringLiteral("settings")] = settings;
+        QCOMPARE(Config::fromJson(object).settings.zoneBorderColor, defaults.zoneBorderColor);
+
+        // Version 3 files are taken as written.
+        object[QStringLiteral("version")] = 3;
+        QCOMPARE(Config::fromJson(object).settings.zoneBorderColor, QColor(QStringLiteral("#E2D4F7")));
     }
 
     void accentColours()

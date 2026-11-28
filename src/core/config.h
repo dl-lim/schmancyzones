@@ -69,7 +69,8 @@ struct Assignment {
 
 struct Config {
     // 2: new default palette; version 1 files still holding the old default colours are migrated.
-    static constexpr int s_version = 2;
+    // 3: dark border default; files still holding version 2's pale border default are migrated.
+    static constexpr int s_version = 3;
 
     Settings settings;
     QList<Layout> layouts;

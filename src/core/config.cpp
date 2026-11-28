@@ -243,7 +243,11 @@ Config Config::fromJson(const QJsonObject &object, QStringList *warnings)
 {
     Config config;
     QJsonObject settingsObject = object.value(QStringLiteral("settings")).toObject();
-    if (object.value(QStringLiteral("version")).toInt(1) < 2) {
+    const int version = object.value(QStringLiteral("version")).toInt(1);
+    if (version < 3 && settingsObject.value(QStringLiteral("zoneBorderColor")).toString().compare(QLatin1String("#E2D4F7"), Qt::CaseInsensitive) == 0) {
+        settingsObject.remove(QStringLiteral("zoneBorderColor")); // version 2's pale default
+    }
+    if (version < 2) {
         // Version 1 wrote the old FancyZones-blue defaults into every file. Replace values that
         // are still those defaults so existing installs get the new look; keep anything customised.
         const struct {
