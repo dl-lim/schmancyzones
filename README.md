@@ -12,118 +12,33 @@ I made it because I couldn't find anything that fully replicates FancyZones nati
 
 ## Install (Arch Linux)
 
-Run these in a terminal on your desktop, as your normal user, from the repository root.
+Needs Arch Linux with KDE Plasma 6 on Wayland, `git` and `gh` (logged in: the repository is private), and Docker if the package has to be built.
 
-### 1. Get the package
+1. Clone the repository:
 
-KWin only loads plugins built for its exact version, so the package has to match the machine's KWin. Check it with:
+   ```sh
+   gh repo clone dl-lim/schmancyzones
+   ```
 
-```sh
-pacman -Q kwin
-```
+2. Run the installer:
 
-**If it matches the KWin listed on the [latest release](https://github.com/dl-lim/schmancyzones/releases)**, download the package from there (the repository is private, so use `gh`):
+   ```sh
+   schmancyzones/scripts/install.sh
+   ```
 
-```sh
-gh release download --repo dl-lim/schmancyzones --pattern 'schmancyzones-0*.pkg.tar.zst' --dir dist
-```
+The installer checks this machine's KWin and Qt versions, downloads the latest release package if it was built for them (KWin only loads plugins built for its exact version), and otherwise builds one in Docker. It then installs the package and starts the plugin in the running session; there is no need to log out. If the machine is behind Arch's current KDE, it says so: update with `yay -Syu` and run it again.
 
-**Otherwise build it** in a container that tracks Arch's current KWin (from a clone of this repository, with Docker installed):
+Hold Shift while dragging a window to show the zones. Open **SchmancyZones** from the application menu (or press Meta+Shift+E) to edit layouts and settings.
 
-```sh
-docker compose run --rm package
-```
+### KDE's own snapping
 
-Either way the package ends up as `dist/schmancyzones-<version>-x86_64.pkg.tar.zst`.
-
-### 2. Turn off KWin's screen-edge snapping
-
-By default, KWin maximises a window dragged to the top edge and half-tiles one dragged to a side edge. Turn that off so plain drags stay free and zones are the only snapping. This only changes settings, so step "Going back to KWin's own snapping" below restores it.
-
-```sh
-kwriteconfig6 --file kwinrc --group Windows --key ElectricBorderMaximize false
-kwriteconfig6 --file kwinrc --group Windows --key ElectricBorderTiling false
-qdbus6 org.kde.KWin /KWin reconfigure
-```
-
-You do not need to turn off KWin's own Shift-drag tiling (Meta+T layouts). KWin 6.8 has no setting for it, but SchmancyZones takes over Shift while it handles a drag, so KWin's version never fires. Your KWin tile layouts stay saved and work again whenever SchmancyZones is not running.
-
-### 3. Install
-
-This asks for your sudo password:
-
-```sh
-yay -U dist/schmancyzones-0.1.0-1-x86_64.pkg.tar.zst
-```
-
-### 4. Start it in the running session
-
-No logout is needed:
-
-```sh
-qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
-```
-
-This prints `true` once the plugin has loaded. KWin also loads it automatically at every login.
-
-### 5. Check it is running
-
-```sh
-qdbus6 org.kde.schmancyzones /SchmancyZones version
-```
-
-This prints the version, e.g. `0.1.0`. Drag a window and hold Shift: the zones appear.
-
-Open **SchmancyZones** from the application menu (or press Meta+Shift+E) to edit layouts and settings.
-
-## Going back to KWin's own snapping
-
-All of these steps leave SchmancyZones installed.
-
-Stop SchmancyZones in the running session. KWin's Shift-drag tiling works again straight away:
-
-```sh
-qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
-```
-
-Keep it off across logins too. Without this, KWin loads it again at the next login:
-
-```sh
-kwriteconfig6 --file kwinrc --group Plugins --key schmancyzonesEnabled false
-```
-
-Turn KWin's screen-edge snapping back on. This restores the defaults:
-
-```sh
-kwriteconfig6 --file kwinrc --group Windows --key ElectricBorderMaximize --delete
-kwriteconfig6 --file kwinrc --group Windows --key ElectricBorderTiling --delete
-qdbus6 org.kde.KWin /KWin reconfigure
-```
-
-To use SchmancyZones again later, re-enable it and repeat step 2:
-
-```sh
-kwriteconfig6 --file kwinrc --group Plugins --key schmancyzonesEnabled --delete
-qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
-```
+While SchmancyZones runs, it turns off KDE's drag-to-screen-edge snapping (drag to the top edge to maximise, to a side edge to half-tile) and keeps KDE's Shift-drag tiling out of the way. This happens at runtime only: KDE's settings files are not changed, and stopping or uninstalling SchmancyZones brings KDE's snapping straight back. To keep KDE's edge snapping while using SchmancyZones, turn off *Turn off KDE's own snapping to screen edges* in the editor's settings.
 
 ## Updating
 
-Install the new package; that's all. Within a couple of seconds the running plugin notices the new build and has KWin reload it, so there is no need to log out or run anything else.
+Run the installer again, or install a newer package with `yay -U`. The running plugin notices the new build within a couple of seconds and has KWin reload it, so there is no need to log out or run anything else. Reopen the editor if it was open.
 
-1. Build the package (or download it from the [latest release](https://github.com/dl-lim/schmancyzones/releases)):
-
-   ```sh
-   docker compose run --rm package
-   ```
-
-2. Install it:
-
-   ```sh
-   yay -U dist/schmancyzones-0.1.0-1-x86_64.pkg.tar.zst
-   ```
-
-Reopen the editor if it was open. To see which build is running:
+To see which build is running:
 
 ```sh
 qdbus6 org.kde.schmancyzones /SchmancyZones buildId
@@ -131,28 +46,27 @@ qdbus6 org.kde.schmancyzones /SchmancyZones buildId
 
 How this works: KWin keeps a plugin's library in memory for its whole session and never re-reads it. So the plugin KWin loads is a small loader that never changes, and the real code is installed as `/usr/lib/schmancyzones/schmancyzones-impl-<build id>.so`, under a new name for every build, with `/usr/lib/schmancyzones/current` naming the build to run. The running plugin watches that folder; when `current` names a different build it asks KWin to unload and load it, and the loader brings in the new code. It never swaps in the middle of a drag.
 
-To reload by hand (e.g. after building to a custom location):
-
-```sh
-qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
-```
-
-```sh
-qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.LoadPlugin schmancyzones
-```
-
-Releases from before automatic reloading have to be replaced once by logging out and back in (or restarting KWin with `kwin_wayland --replace`).
+Builds from before automatic reloading have to be replaced once by logging out and back in (or restarting KWin with `kwin_wayland --replace`).
 
 ### After KWin upgrades
 
-KWin only loads binary plugins built for its exact release; a mismatched plugin is simply not loaded. A pacman hook warns when `kwin` is upgraded past the version the package was built for. Refresh the build image with `docker compose build --pull dev`, then update as above.
+KWin only loads plugins built for its exact version; after a KWin upgrade the old package is simply not loaded, and a pacman hook says so. Run the installer again to get a matching package.
 
-### Uninstall
+## Uninstall
+
+```sh
+schmancyzones-uninstall
+```
+
+This puts KDE back the way it was: it stops the plugin (KDE's own snapping returns immediately), removes the package, removes the SchmancyZones keyboard shortcuts, and removes the KWin settings that earlier versions' manual instructions added. It asks before deleting your layouts and settings; `--purge` deletes them without asking and `--keep` keeps them.
+
+To stop SchmancyZones for the current session only, without uninstalling:
 
 ```sh
 qdbus6 org.kde.KWin /Plugins org.kde.KWin.Plugins.UnloadPlugin schmancyzones
-yay -R schmancyzones
 ```
+
+`LoadPlugin` instead of `UnloadPlugin` starts it again.
 
 ## Using it
 
@@ -227,6 +141,7 @@ docker compose run --rm unit          # build + unit tests + editor render tests
 docker compose run --rm integration   # headless KWin end-to-end tests
 docker compose run --rm package       # build the Arch package into dist/
 docker compose run --rm package-test  # install that package in a clean container and run the end-to-end tests
+docker compose run --rm scripts-test  # run the install and uninstall scripts against that package
 ```
 
 The end-to-end tests start `kwin_wayland --virtual` (one and two monitors) with the plugin, open real Wayland client windows and drive them with KWin's fake-input protocol: Shift-drag into zones, boundary spanning, Ctrl/middle-click ranges, size restore, Esc, right-click toggle, edge-maximise suppression, keyboard shortcuts, layout switching, configuration reloads, excluded apps, window cycling, the editor, and multi-monitor behaviour. Screenshots of the overlay are saved to `tests/integration/artifacts/`.
@@ -240,6 +155,7 @@ KWin 6.8 needs a render device; without a GPU in the container it uses Mesa's so
 - `src/editor`: the Qt Quick layout editor
 - `tests/unit`, `tests/integration`: tests
 - `packaging/arch`: PKGBUILD, install message and the KWin upgrade hook
+- `scripts`: `install.sh` and `uninstall.sh` (installed as `schmancyzones-uninstall`)
 
 ### D-Bus
 

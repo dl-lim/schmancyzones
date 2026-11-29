@@ -134,6 +134,25 @@ SchmancyZones::SchmancyZones()
     watchConfig();
     watchForUpdates();
 
+    // KWin re-reads its options from kwinrc on reconfigure; keep edge snapping off afterwards,
+    // remembering the new values as what to give back later.
+    // Each option is handled on its own: KWin updates them one at a time.
+    connect(options, &Options::electricBorderMaximizeChanged, this, [this] {
+        if (m_changingEdgeOptions || !m_edgeOverride || !options->electricBorderMaximize()) {
+            return;
+        }
+        m_savedEdgeMaximize = true;
+        setKwinEdgeOptions(false, options->electricBorderTiling());
+    });
+    connect(options, &Options::electricBorderTilingChanged, this, [this] {
+        if (m_changingEdgeOptions || !m_edgeOverride || !options->electricBorderTiling()) {
+            return;
+        }
+        m_savedEdgeTiling = true;
+        setKwinEdgeOptions(options->electricBorderMaximize(), false);
+    });
+    applyEdgeSnapping();
+
     auto *workAreaTimer = new QTimer(this);
     workAreaTimer->setSingleShot(true);
     workAreaTimer->setInterval(100);
@@ -149,6 +168,7 @@ SchmancyZones::SchmancyZones()
 SchmancyZones::~SchmancyZones()
 {
     endDrag();
+    restoreEdgeSnapping(); // unloading gives KWin its own snapping back
     if (input()) {
         input()->uninstallInputEventFilter(m_filter.get());
     }
@@ -247,6 +267,38 @@ void SchmancyZones::watchForUpdates()
     });
 }
 
+void SchmancyZones::setKwinEdgeOptions(bool maximize, bool tiling)
+{
+    m_changingEdgeOptions = true;
+    options->setElectricBorderMaximize(maximize);
+    options->setElectricBorderTiling(tiling);
+    m_changingEdgeOptions = false;
+}
+
+void SchmancyZones::applyEdgeSnapping()
+{
+    // Runtime only: kwinrc is never written, so nothing needs undoing on disk.
+    if (m_config.settings.disableKwinEdgeSnapping) {
+        if (!m_edgeOverride) {
+            m_savedEdgeMaximize = options->electricBorderMaximize();
+            m_savedEdgeTiling = options->electricBorderTiling();
+            m_edgeOverride = true;
+        }
+        setKwinEdgeOptions(false, false);
+    } else {
+        restoreEdgeSnapping();
+    }
+}
+
+void SchmancyZones::restoreEdgeSnapping()
+{
+    if (!m_edgeOverride) {
+        return;
+    }
+    m_edgeOverride = false;
+    setKwinEdgeOptions(m_savedEdgeMaximize, m_savedEdgeTiling);
+}
+
 void SchmancyZones::reloadConfig()
 {
     QStringList warnings;
@@ -261,6 +313,7 @@ void SchmancyZones::reloadConfig()
         }
     }
     qCInfo(SZ_LOG) << "configuration reloaded," << m_config.layouts.size() << "layouts";
+    applyEdgeSnapping();
     reflowWindows(false);
     if (m_drag.window && m_drag.active) {
         m_drag.output.clear(); // recompute zones on the next pointer motion

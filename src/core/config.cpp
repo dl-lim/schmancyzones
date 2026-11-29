@@ -33,6 +33,7 @@ const BoolField s_boolFields[] = {
     {"layoutChangeMoveWindows", &Settings::layoutChangeMoveWindows},
     {"appLastZoneMoveWindows", &Settings::appLastZoneMoveWindows},
     {"allowChildWindows", &Settings::allowChildWindows},
+    {"disableKwinEdgeSnapping", &Settings::disableKwinEdgeSnapping},
     {"moveWindowsBasedOnPosition", &Settings::moveWindowsBasedOnPosition},
     {"moveWindowAcrossMonitors", &Settings::moveWindowAcrossMonitors},
     {"quickLayoutSwitch", &Settings::quickLayoutSwitch},

@@ -33,6 +33,7 @@ ScrollView {
             ColumnLayout {
                 anchors.fill: parent
                 Toggle { key: "shiftDrag"; text: "Hold Shift to show zones while dragging"; help: "When off, zones show on every drag and holding Shift lets the window move freely." }
+                Toggle { key: "disableKwinEdgeSnapping"; text: "Turn off KDE's own snapping to screen edges while SchmancyZones runs"; help: "KDE maximises a window dragged to the top edge and half-tiles one dragged to a side edge. Turning SchmancyZones off or uninstalling it brings that back; KDE's settings files are never changed." }
                 Toggle { key: "mouseSwitch"; text: "Right-click while dragging turns zones on or off" }
                 Toggle { key: "middleClickSpan"; text: "Middle-click while dragging selects several zones (like holding Ctrl)" }
                 Toggle { key: "makeDraggedWindowTransparent"; text: "Make the dragged window transparent" }
